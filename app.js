@@ -50,6 +50,7 @@
   let isListening = false;
   let preSpeechText = '';
   let toastTimer = null;
+  let activeUtterance = null;
 
   // --- Referencias del DOM ---
   const el = {
@@ -110,9 +111,16 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return { ...DEFAULT_CFG };
       const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_CFG };
       return {
         ...DEFAULT_CFG,
         ...parsed,
+        businessName: parsed.businessName || DEFAULT_CFG.businessName,
+        hoursText: parsed.hoursText || DEFAULT_CFG.hoursText,
+        whatsappNumber: parsed.whatsappNumber || DEFAULT_CFG.whatsappNumber,
+        geminiApiKey: parsed.geminiApiKey || DEFAULT_CFG.geminiApiKey,
+        welcomeMessage: parsed.welcomeMessage || DEFAULT_CFG.welcomeMessage,
+        businessKnowledge: parsed.businessKnowledge || DEFAULT_CFG.businessKnowledge,
         quickPrompts: Array.isArray(DEFAULT_CFG.quickPrompts) ? DEFAULT_CFG.quickPrompts : []
       };
     } catch {
@@ -844,36 +852,104 @@ Si agrega o corrige el nombre de su comercio o rubro, devolvé un bloque [RESUME
     el.ttsToggleBtn.setAttribute('aria-label', el.ttsToggleBtn.title);
   }
 
+  function scoreSpanishVoice(voice) {
+    const lang = String(voice.lang || '').toLowerCase().replace('_', '-');
+    const name = String(voice.name || '').toLowerCase();
+    let score = 0;
+
+    // Priorizar calidad natural / neural / en línea sobre voces robóticas
+    if (/(natural|neural|online|wavenet|studio)/.test(name)) score += 60;
+    else if (/(enhanced|premium|hd|siri|multilingual)/.test(name)) score += 45;
+    else if (/google/.test(name)) score += 35;
+
+    if (/(espeak|pico|compact|festival|basic|mbrola)/.test(name)) score -= 35;
+    if (voice.localService === false) score += 12;
+
+    // Preferencia de acento: rioplatense / Latinoamérica / español general
+    if (lang === 'es-ar') score += 30;
+    else if (lang === 'es-uy') score += 26;
+    else if (lang === 'es-419' || lang === 'es-us') score += 22;
+    else if (/^es-(mx|co|cl|pe|py|bo|ec|ve|cr|pa|do|gt|hn|sv|ni|pr)$/.test(lang)) score += 16;
+    else if (lang === 'es-es') score += 10;
+    else score += 6;
+
+    // Desempate por voces en español habitualmente fluidas y claras
+    if (/(elena|tomas|tomás|sofia|sofía|valentina|paulina|dalia|camila|lucia|lucía|isabela|monica|mónica|mateo|diego|jorge|alonso)/.test(name)) {
+      score += 8;
+    }
+
+    return score;
+  }
+
   function pickSpanishVoice() {
     const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-    if (!voices.length) return null;
-    const priority = ['es-ar', 'es-uy', 'es-419', 'es-mx', 'es-es'];
-    for (const lang of priority) {
-      const match = voices.find((v) => v.lang && v.lang.toLowerCase() === lang);
-      if (match) return match;
-    }
-    return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('es')) || null;
+    const spanishVoices = voices.filter((v) =>
+      v && v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('es')
+    );
+    if (!spanishVoices.length) return null;
+
+    spanishVoices.sort((a, b) => scoreSpanishVoice(b) - scoreSpanishVoice(a));
+    return spanishVoices[0];
+  }
+
+  function cleanTextForSpeech(text) {
+    return String(text || '')
+      // Quitar enlaces markdown [texto](url) conservando solo el texto (antes de borrar URLs)
+      .replace(/\[([^\]]+)\]\((?:https?:\/\/|mailto:|tel:)[^)]+\)/gi, '$1')
+      // Quitar URLs completas para no deletrearlas
+      .replace(/https?:\/\/\S+/gi, ' ')
+      // Quitar emojis, banderas, keycaps, secuencias ZWJ, tonos de piel y selectores
+      .replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, ' ')
+      .replace(/(?:[0-9#*]\uFE0F?\u20E3)/gu, ' ')
+      .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\u200D\uFE0E\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}]/gu, ' ')
+      // Quitar viñetas al inicio de línea y convertir separadores en pausas naturales
+      .replace(/(^|\r?\n)\s*[•\-*]\s+/g, '$1')
+      .replace(/\s*•\s*/g, ', ')
+      .replace(/\s*—\s*/g, ', ')
+      .replace(/([A-Za-zÁÉÍÓÚáéíóúÑñÜü])\s*\/\s*([A-Za-zÁÉÍÓÚáéíóúÑñÜü])/g, '$1 o $2')
+      // Quitar caracteres de formato markdown y viñetas sueltas
+      .replace(/[*_`~#|→←↑↓►▸▪■□●○◆◇✓✔✗✘]/g, ' ')
+      // Saltos de línea como pausas suaves y limpieza de puntuación repetida
+      .replace(/\r?\n+/g, '. ')
+      .replace(/,\s*,+/g, ', ')
+      .replace(/([.,;:!?])\s*[.,;:!?]+/g, '$1')
+      .replace(/\s+([.,;:!?])/g, '$1')
+      .replace(/^[.,;:!?\s]+/, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
   }
 
   function speakText(text) {
     if (!('speechSynthesis' in window) || !text) return;
     stopSpeaking();
 
-    const cleaned = String(text)
-      .replace(/[*_`#•]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
+    const cleaned = cleanTextForSpeech(text);
     if (!cleaned) return;
+
     const utterance = new SpeechSynthesisUtterance(cleaned);
-    utterance.lang = 'es-AR';
-    utterance.rate = 1.04;
     const voice = pickSpanishVoice();
-    if (voice) utterance.voice = voice;
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang || 'es-AR';
+    } else {
+      utterance.lang = 'es-AR';
+    }
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+
+    activeUtterance = utterance;
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+    };
+    utterance.onerror = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+    };
+
     window.speechSynthesis.speak(utterance);
   }
 
   function stopSpeaking() {
+    activeUtterance = null;
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }

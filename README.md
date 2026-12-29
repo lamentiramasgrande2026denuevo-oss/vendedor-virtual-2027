@@ -5,7 +5,7 @@ Página oficial *mobile-first* del **Vendedor Virtual con Inteligencia Artificia
 ## Qué incluye
 
 - **Encabezado de marca:** Logo `JR`, nombre **Julio (alias JR) • JOTA ERRE**, subtítulo **En línea • Vendedor Virtual IA 24/7** y botón verde directo **📲 Hablar con Julio (JR)** al WhatsApp `+54 9 3754 466969`.
-- **Asistente comercial por texto y voz:** Asesora a comerciantes y emprendedores en español argentino, permite dictar por micrófono (`es-AR`), activar lectura en voz alta y cerrar consultas con el botón verde grande **📲 Consultar ahora con Julio (JR) por WhatsApp**.
+- **Asistente comercial por texto y voz:** Asesora a comerciantes y emprendedores en español argentino, permite dictar por micrófono (`es-AR`), leer respuestas con la voz en español más natural disponible (ignorando emojis) y cerrar consultas con el botón verde grande **📲 Consultar ahora con Julio (JR) por WhatsApp**.
 - **Tres botones rápidos:** `¿Cómo funciona?`, `Tengo un negocio` y `Hablar con Julio (JR)`.
 - **Meta etiquetas Open Graph:** Vista previa optimizada para compartir el enlace en Instagram, TikTok, Facebook y WhatsApp.
 - **Panel oculto (⚙️):** Permite editar nombre, WhatsApp, saludo, base de conocimiento y probar tu API Key de Google Gemini en `localStorage`.
