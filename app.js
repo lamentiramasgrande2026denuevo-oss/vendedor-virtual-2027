@@ -31,7 +31,7 @@
     orderCtaLabel: '📲 Consultar ahora con Julio (JR) por WhatsApp',
     geminiApiKey: '',
     geminiModel: 'gemini-2.5-flash',
-    apiProxyUrl: '',
+    apiProxyUrl: '/.netlify/functions/chat',
     welcomeMessage:
       '¡Hola! 👋 Soy el asistente virtual de Julio (alias JR • JOTA ERRE). ' +
       'Ayudamos a comercios y emprendedores a tener su propio vendedor con Inteligencia Artificial ' +
@@ -499,10 +499,10 @@
 
     try {
       let rawReply;
-      if (proxyUrl) {
-        rawReply = await callProxyAPI(proxyUrl, text);
-      } else if (apiKey) {
+      if (apiKey) {
         rawReply = await callGeminiAPI(apiKey, text);
+      } else if (proxyUrl) {
+        rawReply = await callProxyAPI(proxyUrl, text);
       } else {
         await delay(550);
         rawReply = buildLocalAssistantReply(text);
@@ -578,18 +578,35 @@ Si agrega o corrige el nombre de su comercio o rubro, devolvé un bloque [RESUME
       { role: 'user', parts: [{ text: userMessage }] }
     ];
 
-    const response = await fetch(proxyUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: buildSystemInstruction(),
-        contents: nextHistory
-      })
-    });
+    let response;
+    try {
+      response = await fetch(proxyUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: buildSystemInstruction(),
+          contents: nextHistory
+        })
+      });
+    } catch {
+      const networkErr = new Error('Proxy network error');
+      networkErr.userMessage =
+        'No se pudo conectar con el asistente IA. Revisá tu conexión o tocá el botón verde para hablar directo con Julio (JR).';
+      throw networkErr;
+    }
 
     if (!response.ok) {
       const proxyErr = new Error(`Proxy HTTP ${response.status}`);
-      proxyErr.userMessage = 'No se pudo conectar con el asistente IA en este momento. Podés escribirle directo a Julio (JR) desde el botón verde.';
+      if (response.status === 503) {
+        proxyErr.userMessage =
+          'El asistente IA todavía no tiene configurada la variable GEMINI_API_KEY en Netlify. Mientras tanto, podés escribirle directo a Julio (JR) desde el botón verde.';
+      } else if (response.status === 429) {
+        proxyErr.userMessage =
+          'Hay muchas consultas en este momento. Esperá unos segundos o tocá el botón verde para hablar directo con Julio (JR).';
+      } else {
+        proxyErr.userMessage =
+          'No se pudo conectar con el asistente IA en este momento. Podés escribirle directo a Julio (JR) desde el botón verde.';
+      }
       throw proxyErr;
     }
 

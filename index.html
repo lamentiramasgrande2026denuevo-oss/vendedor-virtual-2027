@@ -281,7 +281,7 @@
         </div>
 
         <p class="privacy-note">
-          🔒 Por seguridad, ninguna API Key real se incluye en el repositorio público. Para que la IA responda a todos tus visitantes sin tocar este panel, usá un proxy serverless con variable de entorno <code>GEMINI_API_KEY</code> en Vercel o Netlify.
+          🔒 Por seguridad, ninguna API Key real se incluye en el repositorio público. En producción, el chat se conecta automáticamente a <code>/.netlify/functions/chat</code> usando la variable de entorno <code>GEMINI_API_KEY</code> de Netlify.
         </p>
 
         <div class="modal-footer">

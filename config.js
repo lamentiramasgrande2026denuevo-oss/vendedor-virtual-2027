@@ -37,8 +37,8 @@ window.DEFAULT_CONFIG = {
   // Dejar vacío en repositorios públicos por seguridad.
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
-  // Opcional: URL de proxy serverless (ej. '/api/chat') para producción pública
-  apiProxyUrl: '',
+  // Proxy serverless de Netlify que lee la variable de entorno GEMINI_API_KEY
+  apiProxyUrl: '/.netlify/functions/chat',
 
   // --- Saludo inicial ---
   welcomeMessage:
