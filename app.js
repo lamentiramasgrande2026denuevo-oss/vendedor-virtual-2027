@@ -37,6 +37,8 @@
       'Ayudamos a comercios y emprendedores a tener su propio vendedor con Inteligencia Artificial ' +
       'que responde precios, habla por voz y manda los pedidos armados directo a tu WhatsApp las 24 horas. ' +
       '¿Qué tipo de negocio tenés o querés consultar directamente con Julio?',
+    callGreeting:
+      '¡Hola! Soy el asistente virtual de Julio, alias JR, de JOTA ERRE. Contame, ¿qué tipo de negocio tenés o en qué te puedo ayudar hoy?',
     quickPrompts: ['¿Cómo funciona?', 'Tengo un negocio', 'Hablar con Julio (JR)'],
     businessKnowledge: ''
   };
@@ -52,6 +54,20 @@
   let toastTimer = null;
   let activeUtterance = null;
 
+  // --- Estado del Modo Llamada de Voz en Vivo ---
+  const MAX_CALL_SILENT_RETRIES = 3;
+  const CALL_MIC_RESTART_DELAY_MS = 320;
+  let callActive = false;
+  let callSessionId = 0;
+  let callState = 'idle'; // 'idle' | 'greeting' | 'listening' | 'thinking' | 'speaking' | 'manual' | 'unsupported'
+  let callRecognition = null;
+  let callAbortReason = null; // null | 'cancel' | 'manual_send'
+  let callSilenceCount = 0;
+  let callTimerInterval = null;
+  let callStartedAt = 0;
+  let callRestartTimer = null;
+  let callTtsWatchdog = null;
+
   // --- Referencias del DOM ---
   const el = {
     brandLogo: document.getElementById('brandLogo'),
@@ -59,6 +75,7 @@
     statusDotOverlay: document.getElementById('statusDotOverlay'),
     statusDotInline: document.getElementById('statusDotInline'),
     hoursText: document.getElementById('hoursText'),
+    startCallBtn: document.getElementById('startCallBtn'),
     headerWhatsappBtn: document.getElementById('headerWhatsappBtn'),
 
     ttsToggleBtn: document.getElementById('ttsToggleBtn'),
@@ -74,6 +91,17 @@
     messageInput: document.getElementById('messageInput'),
     micBtn: document.getElementById('micBtn'),
     sendBtn: document.getElementById('sendBtn'),
+
+    callModal: document.getElementById('callModal'),
+    callBrandLogo: document.getElementById('callBrandLogo'),
+    callTimer: document.getElementById('callTimer'),
+    callStateText: document.getElementById('callStateText'),
+    callCaption: document.getElementById('callCaption'),
+    callHint: document.getElementById('callHint'),
+    callWhatsappBtn: document.getElementById('callWhatsappBtn'),
+    callSpeakBtn: document.getElementById('callSpeakBtn'),
+    callSpeakLabel: document.getElementById('callSpeakLabel'),
+    hangupCallBtn: document.getElementById('hangupCallBtn'),
 
     settingsModal: document.getElementById('settingsModal'),
     closeSettingsBtn: document.getElementById('closeSettingsBtn'),
@@ -197,6 +225,7 @@
     if (config.logoUrl) {
       el.brandLogo.src = config.logoUrl;
       el.brandLogo.alt = `Logo de ${name}`;
+      if (el.callBrandLogo) el.callBrandLogo.src = config.logoUrl;
     }
 
     el.statusDotOverlay.classList.toggle('is-closed', !open);
@@ -973,6 +1002,544 @@ Si agrega o corrige el nombre de su comercio o rubro, devolvé un bloque [RESUME
   }
 
   // ==========================================================================
+  // MODO LLAMADA DE VOZ EN VIVO (MANOS LIBRES CONTINUO)
+  // ==========================================================================
+  function getSpeechRecognitionCtor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function formatCallDuration(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function startCallTimer() {
+    stopCallTimer();
+    callStartedAt = Date.now();
+    if (el.callTimer) el.callTimer.textContent = '00:00';
+    callTimerInterval = setInterval(() => {
+      if (!callActive || !el.callTimer) return;
+      const elapsed = Math.floor((Date.now() - callStartedAt) / 1000);
+      el.callTimer.textContent = formatCallDuration(elapsed);
+    }, 1000);
+  }
+
+  function stopCallTimer() {
+    if (callTimerInterval) {
+      clearInterval(callTimerInterval);
+      callTimerInterval = null;
+    }
+  }
+
+  function clearCallTimers() {
+    if (callRestartTimer) {
+      clearTimeout(callRestartTimer);
+      callRestartTimer = null;
+    }
+    if (callTtsWatchdog) {
+      clearTimeout(callTtsWatchdog);
+      callTtsWatchdog = null;
+    }
+  }
+
+  function setCallHint(message) {
+    if (!el.callHint) return;
+    if (message) {
+      el.callHint.textContent = message;
+      el.callHint.hidden = false;
+    } else {
+      el.callHint.textContent = '';
+      el.callHint.hidden = true;
+    }
+  }
+
+  function formatCaptionText(text) {
+    return String(text || '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/\*/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function setCallState(nextState, { stateLabel = null, caption = null } = {}) {
+    callState = nextState;
+    if (el.callModal) el.callModal.dataset.callState = nextState;
+
+    const defaultLabels = {
+      idle: 'Llamada finalizada',
+      greeting: 'Saludando...',
+      listening: 'Escuchando... hablá ahora',
+      thinking: 'Pensando respuesta...',
+      speaking: 'Hablando...',
+      manual: 'Tocá el micrófono para hablar',
+      unsupported: 'Voz continua no disponible'
+    };
+
+    if (el.callStateText) {
+      el.callStateText.textContent = stateLabel || defaultLabels[nextState] || '';
+    }
+    if (caption !== null && el.callCaption) {
+      el.callCaption.textContent = formatCaptionText(caption);
+      el.callCaption.scrollTop = 0;
+    }
+
+    if (el.callSpeakBtn && el.callSpeakLabel) {
+      if (nextState === 'listening') {
+        el.callSpeakBtn.disabled = false;
+        el.callSpeakBtn.setAttribute('aria-label', 'Terminar de hablar y enviar');
+        el.callSpeakLabel.textContent = 'Enviar ahora';
+      } else if (nextState === 'speaking' || nextState === 'greeting') {
+        el.callSpeakBtn.disabled = false;
+        el.callSpeakBtn.setAttribute('aria-label', 'Interrumpir y hablar ahora');
+        el.callSpeakLabel.textContent = 'Interrumpir';
+      } else if (nextState === 'thinking') {
+        el.callSpeakBtn.disabled = true;
+        el.callSpeakBtn.setAttribute('aria-label', 'Procesando tu mensaje');
+        el.callSpeakLabel.textContent = 'Procesando...';
+      } else if (nextState === 'unsupported') {
+        el.callSpeakBtn.disabled = true;
+        el.callSpeakBtn.setAttribute('aria-label', 'Micrófono no soportado en este navegador');
+        el.callSpeakLabel.textContent = 'No disponible';
+      } else {
+        el.callSpeakBtn.disabled = false;
+        el.callSpeakBtn.setAttribute('aria-label', 'Tocá para hablar');
+        el.callSpeakLabel.textContent = 'Tocá para hablar';
+      }
+    }
+  }
+
+  function stopCallRecognition(reason = 'cancel') {
+    callAbortReason = reason;
+    if (callRecognition) {
+      const rec = callRecognition;
+      if (reason === 'cancel') {
+        callRecognition = null;
+      }
+      try {
+        if (reason === 'cancel') {
+          rec.abort();
+        } else {
+          rec.stop();
+        }
+      } catch {
+        // Ignorar si el reconocimiento ya se había detenido
+      }
+    }
+  }
+
+  function cancelCallSpeech() {
+    clearCallTimers();
+    stopSpeaking();
+  }
+
+  function scheduleCallListening(sessionId, delayMs = CALL_MIC_RESTART_DELAY_MS) {
+    if (callRestartTimer) clearTimeout(callRestartTimer);
+    callRestartTimer = setTimeout(() => {
+      callRestartTimer = null;
+      if (!callActive || sessionId !== callSessionId) return;
+      beginCallListening(sessionId);
+    }, delayMs);
+  }
+
+  function speakCallText(text, sessionId, onComplete) {
+    clearCallTimers();
+    stopSpeaking();
+
+    const cleaned = cleanTextForSpeech(text);
+    const finishOnce = (() => {
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        if (callTtsWatchdog) {
+          clearTimeout(callTtsWatchdog);
+          callTtsWatchdog = null;
+        }
+        if (activeUtterance) activeUtterance = null;
+        if (!callActive || sessionId !== callSessionId) return;
+        if (typeof onComplete === 'function') onComplete();
+      };
+    })();
+
+    if (!('speechSynthesis' in window) || !cleaned) {
+      callTtsWatchdog = setTimeout(finishOnce, 350);
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(cleaned);
+    const voice = pickSpanishVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang || 'es-AR';
+    } else {
+      utterance.lang = 'es-AR';
+    }
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+
+    activeUtterance = utterance;
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      finishOnce();
+    };
+    utterance.onerror = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+      finishOnce();
+    };
+
+    // Resguardo por si un navegador móvil omite onend
+    const checkWatchdog = (remainingMs) => {
+      callTtsWatchdog = setTimeout(() => {
+        if (!callActive || sessionId !== callSessionId) return;
+        if (window.speechSynthesis.speaking && remainingMs > 0) {
+          checkWatchdog(remainingMs - 2000);
+        } else {
+          finishOnce();
+        }
+      }, 2000);
+    };
+    const maxWaitMs = Math.min(45000, Math.max(8000, cleaned.length * 140));
+    checkWatchdog(maxWaitMs);
+
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      finishOnce();
+    }
+  }
+
+  function checkMicPermissionHint(sessionId) {
+    if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return;
+    navigator.permissions
+      .query({ name: 'microphone' })
+      .then((status) => {
+        if (!callActive || sessionId !== callSessionId) return;
+        if (status.state === 'prompt') {
+          setCallHint('Cuando termine el saludo, tocá "Permitir" si tu navegador te pide acceso al micrófono.');
+        } else if (status.state === 'denied') {
+          setCallHint('El micrófono está bloqueado. Habilitalo en el icono de candado/ajustes de tu navegador para hablar.');
+        }
+      })
+      .catch(() => {
+        // Algunos navegadores (ej. Safari antiguo) no soportan query('microphone')
+      });
+  }
+
+  function beginCallListening(sessionId) {
+    if (!callActive || sessionId !== callSessionId) return;
+
+    const SpeechRec = getSpeechRecognitionCtor();
+    if (!SpeechRec) {
+      setCallState('unsupported', {
+        stateLabel: 'Tu navegador no soporta voz continua',
+        caption: 'Para usar el Modo Llamada, abrí esta página en Chrome o Safari. También podés seguir usando el chat de texto.'
+      });
+      setCallHint('Tip: tocá "Colgar" para continuar por el chat escrito.');
+      return;
+    }
+
+    stopCallRecognition('cancel');
+    stopSpeaking();
+    callAbortReason = null;
+
+    let rec;
+    try {
+      rec = new SpeechRec();
+    } catch {
+      setCallState('manual', {
+        stateLabel: 'No pudimos activar el micrófono automáticamente',
+        caption: 'Tocá el botón central del micrófono para empezar a hablar.'
+      });
+      return;
+    }
+
+    callRecognition = rec;
+    rec.lang = 'es-AR';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    let finalTranscript = '';
+    let latestTranscript = '';
+    let fatalError = null;
+
+    rec.onstart = () => {
+      if (!callActive || sessionId !== callSessionId || callRecognition !== rec) return;
+      setCallState('listening', {
+        stateLabel: 'Escuchando... hablá tranquilo',
+        caption: 'Te escucho...'
+      });
+      setCallHint('');
+    };
+
+    rec.onresult = (event) => {
+      if (!callActive || sessionId !== callSessionId || callRecognition !== rec) return;
+      let interim = '';
+      finalTranscript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript;
+        } else {
+          interim += transcript;
+        }
+      }
+      latestTranscript = `${finalTranscript}${interim}`.trim();
+      if (latestTranscript) {
+        callSilenceCount = 0;
+        if (el.callCaption) {
+          el.callCaption.textContent = `Vos: "${latestTranscript}"`;
+        }
+      }
+    };
+
+    rec.onerror = (event) => {
+      if (!callActive || sessionId !== callSessionId || callRecognition !== rec) return;
+      const err = event.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        fatalError = err;
+        setCallState('manual', {
+          stateLabel: 'Permiso de micrófono necesario',
+          caption: 'Para conversar por voz, permití el acceso al micrófono en tu navegador y tocá el botón central.'
+        });
+        setCallHint('Si no aparece el cartel de permiso, revisá los permisos del sitio en el candado de la barra superior.');
+      } else if (err === 'audio-capture') {
+        fatalError = err;
+        setCallState('manual', {
+          stateLabel: 'No detectamos un micrófono',
+          caption: 'Revisá que tu dispositivo tenga un micrófono activo y volvé a tocar el botón central.'
+        });
+      } else if (err === 'network') {
+        fatalError = err;
+        setCallState('manual', {
+          stateLabel: 'Error de red en la voz',
+          caption: 'Hubo un corte temporal al escuchar. Tocá el botón central para reintentar.'
+        });
+      }
+    };
+
+    rec.onend = () => {
+      if (callRecognition !== rec) return;
+      callRecognition = null;
+      if (!callActive || sessionId !== callSessionId) return;
+
+      const reason = callAbortReason;
+      callAbortReason = null;
+
+      if (reason === 'cancel' || fatalError) return;
+
+      const spoken = (finalTranscript || latestTranscript).trim();
+      if (spoken.length >= 2) {
+        callSilenceCount = 0;
+        submitCallUtterance(spoken, sessionId);
+        return;
+      }
+
+      if (reason === 'manual_send') {
+        setCallState('manual', {
+          stateLabel: 'No alcancé a escucharte',
+          caption: 'Tocá el botón central y hablale al asistente.'
+        });
+        return;
+      }
+
+      callSilenceCount += 1;
+      if (callSilenceCount < MAX_CALL_SILENT_RETRIES) {
+        setCallState('listening', {
+          stateLabel: 'Sigo escuchando...',
+          caption: 'Cuando quieras, decime qué tipo de negocio tenés o tu consulta.'
+        });
+        scheduleCallListening(sessionId, CALL_MIC_RESTART_DELAY_MS);
+      } else {
+        setCallState('manual', {
+          stateLabel: 'En pausa por silencio',
+          caption: 'Tocá el botón central del micrófono cuando quieras seguir hablando.'
+        });
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      if (callRecognition === rec) callRecognition = null;
+      setCallState('manual', {
+        stateLabel: 'Tocá el micrófono para hablar',
+        caption: 'Tu navegador necesita un toque para activar el micrófono.'
+      });
+    }
+  }
+
+  async function submitCallUtterance(userText, sessionId) {
+    if (!callActive || sessionId !== callSessionId) return;
+
+    setCallState('thinking', {
+      stateLabel: 'Pensando respuesta...',
+      caption: `Vos: "${userText}"`
+    });
+    setCallHint('');
+
+    // Reflejar también la conversación de voz en el chat de texto
+    appendMessage({ role: 'user', text: userText });
+
+    const apiKey = (config.geminiApiKey || '').trim();
+    const proxyUrl = (config.apiProxyUrl || '').trim();
+
+    try {
+      let rawReply;
+      if (apiKey) {
+        rawReply = await callGeminiAPI(apiKey, userText);
+      } else if (proxyUrl) {
+        rawReply = await callProxyAPI(proxyUrl, userText);
+      } else {
+        await delay(400);
+        rawReply = buildLocalAssistantReply(userText);
+      }
+
+      if (!callActive || sessionId !== callSessionId) return;
+
+      const { cleanText, summaryText } = parseSummaryFromReply(rawReply);
+      appendMessage({ role: 'bot', text: cleanText, summaryText });
+
+      if (summaryText && el.callWhatsappBtn) {
+        const waUrl = buildWhatsappUrl(summaryText);
+        if (waUrl) {
+          el.callWhatsappBtn.href = waUrl;
+          el.callWhatsappBtn.hidden = false;
+        }
+      }
+
+      const spokenText = summaryText
+        ? `${cleanText} Ya te dejé listo el botón verde para enviar tu resumen por WhatsApp a Julio.`
+        : cleanText;
+
+      setCallState('speaking', {
+        stateLabel: 'Hablando...',
+        caption: cleanText
+      });
+
+      speakCallText(spokenText, sessionId, () => {
+        if (!callActive || sessionId !== callSessionId) return;
+        callSilenceCount = 0;
+        scheduleCallListening(sessionId, CALL_MIC_RESTART_DELAY_MS);
+      });
+    } catch (err) {
+      if (!callActive || sessionId !== callSessionId) return;
+
+      const msg =
+        err?.userMessage ||
+        'Ups, hubo un problema de conexión. Probá de nuevo o tocá el botón verde para hablar directo con Julio (JR).';
+
+      appendMessage({ role: 'bot', text: msg, isError: true });
+
+      const isConfigMissing = String(err?.message || '').includes('503');
+      setCallState('speaking', {
+        stateLabel: isConfigMissing ? 'Configuración pendiente' : 'Hubo un problema de conexión',
+        caption: msg
+      });
+
+      speakCallText(msg, sessionId, () => {
+        if (!callActive || sessionId !== callSessionId) return;
+        if (isConfigMissing) {
+          setCallState('manual', {
+            stateLabel: 'En pausa',
+            caption: msg
+          });
+        } else {
+          scheduleCallListening(sessionId, CALL_MIC_RESTART_DELAY_MS);
+        }
+      });
+    }
+  }
+
+  function startVoiceCall() {
+    if (callActive) return;
+
+    // Detener dictado/lectura del chat escrito para evitar choques
+    if (isListening) stopListening();
+    stopSpeaking();
+    clearCallTimers();
+
+    callActive = true;
+    callSessionId += 1;
+    const mySession = callSessionId;
+    callSilenceCount = 0;
+    callAbortReason = null;
+
+    if (el.callWhatsappBtn) el.callWhatsappBtn.hidden = true;
+    if (el.callModal) el.callModal.hidden = false;
+    startCallTimer();
+
+    const greeting =
+      (config.callGreeting || DEFAULT_CFG.callGreeting || '').trim() ||
+      '¡Hola! Soy el asistente virtual de Julio, alias JR, de JOTA ERRE. ¿Qué tipo de negocio tenés?';
+
+    const hasSpeechRec = Boolean(getSpeechRecognitionCtor());
+    setCallState('greeting', {
+      stateLabel: 'Saludando...',
+      caption: greeting
+    });
+    setCallHint('');
+
+    if (!hasSpeechRec) {
+      setCallHint('Tu navegador no soporta voz continua. Igual podés escuchar el saludo o volver al chat escrito.');
+    } else {
+      checkMicPermissionHint(mySession);
+    }
+
+    // Iniciar saludo dentro del gesto del usuario para habilitar audio en celulares
+    speakCallText(greeting, mySession, () => {
+      if (!callActive || mySession !== callSessionId) return;
+      if (!hasSpeechRec) {
+        setCallState('unsupported', {
+          stateLabel: 'Tu navegador no soporta voz continua',
+          caption: 'Abrí la página en Chrome o Safari para hablar manos libres, o tocá "Colgar" para escribir.'
+        });
+        return;
+      }
+      scheduleCallListening(mySession, CALL_MIC_RESTART_DELAY_MS);
+    });
+  }
+
+  function handleCallSpeakButton() {
+    if (!callActive) return;
+    const mySession = callSessionId;
+
+    if (callState === 'greeting' || callState === 'speaking') {
+      // Interrumpir al asistente para hablar enseguida (barge-in)
+      cancelCallSpeech();
+      callSilenceCount = 0;
+      beginCallListening(mySession);
+    } else if (callState === 'listening') {
+      stopCallRecognition('manual_send');
+    } else if (callState === 'manual') {
+      callSilenceCount = 0;
+      beginCallListening(mySession);
+    } else if (callState === 'unsupported') {
+      showToast('Probá con Chrome o Safari para conversar por voz.');
+    }
+  }
+
+  function endVoiceCall() {
+    if (!callActive && (!el.callModal || el.callModal.hidden)) return;
+    callActive = false;
+    callSessionId += 1;
+    clearCallTimers();
+    stopCallTimer();
+    stopCallRecognition('cancel');
+    stopSpeaking();
+
+    callState = 'idle';
+    if (el.callModal) {
+      el.callModal.dataset.callState = 'idle';
+      el.callModal.hidden = true;
+    }
+    setCallHint('');
+    scrollToBottom();
+    if (el.startCallBtn) el.startCallBtn.focus();
+  }
+
+  // ==========================================================================
   // MODAL DE CONFIGURACIÓN
   // ==========================================================================
   function updateApiKeyStatusPill() {
@@ -1084,6 +1651,16 @@ Si agrega o corrige el nombre de su comercio o rubro, devolvé un bloque [RESUME
       }
     });
 
+    if (el.startCallBtn) {
+      el.startCallBtn.addEventListener('click', startVoiceCall);
+    }
+    if (el.callSpeakBtn) {
+      el.callSpeakBtn.addEventListener('click', handleCallSpeakButton);
+    }
+    if (el.hangupCallBtn) {
+      el.hangupCallBtn.addEventListener('click', endVoiceCall);
+    }
+
     el.headerWhatsappBtn.addEventListener('click', (e) => {
       if (!buildWhatsappUrl('test')) {
         e.preventDefault();
@@ -1135,9 +1712,17 @@ Si agrega o corrige el nombre de su comercio o rubro, devolvé un bloque [RESUME
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !el.settingsModal.hidden) {
-        closeSettingsModal();
+      if (e.key === 'Escape') {
+        if (callActive) {
+          endVoiceCall();
+        } else if (!el.settingsModal.hidden) {
+          closeSettingsModal();
+        }
       }
+    });
+
+    window.addEventListener('pagehide', () => {
+      if (callActive) endVoiceCall();
     });
 
     if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {

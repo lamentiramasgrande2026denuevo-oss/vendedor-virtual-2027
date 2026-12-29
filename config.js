@@ -47,6 +47,10 @@ window.DEFAULT_CONFIG = {
     'que responde precios, habla por voz y manda los pedidos armados directo a tu WhatsApp las 24 horas. ' +
     '¿Qué tipo de negocio tenés o querés consultar directamente con Julio?',
 
+  // --- Saludo inicial del Modo Llamada de Voz en Vivo ---
+  callGreeting:
+    '¡Hola! Soy el asistente virtual de Julio, alias JR, de JOTA ERRE. Contame, ¿qué tipo de negocio tenés o en qué te puedo ayudar hoy?',
+
   // --- Tres botones rápidos sobre la caja de texto ---
   quickPrompts: [
     '¿Cómo funciona?',

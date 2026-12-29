@@ -4,7 +4,8 @@ Página oficial *mobile-first* del **Vendedor Virtual con Inteligencia Artificia
 
 ## Qué incluye
 
-- **Encabezado de marca:** Logo `JR`, nombre **Julio (alias JR) • JOTA ERRE**, subtítulo **En línea • Vendedor Virtual IA 24/7** y botón verde directo **📲 Hablar con Julio (JR)** al WhatsApp `+54 9 3754 466969`.
+- **Encabezado de marca:** Logo `JR`, nombre **Julio (alias JR) • JOTA ERRE**, subtítulo **En línea • Vendedor Virtual IA 24/7**, botón **📞 Llamar al Asistente** (llamada de voz en vivo) y botón verde directo **📲 Hablar con Julio (JR)** al WhatsApp `+54 9 3754 466969`.
+- **Modo Llamada de Voz en Vivo:** Pantalla estilo llamada telefónica con saludo automático, indicador visual animado al escuchar/hablar, conversación manos libres continua (`es-AR` → `/.netlify/functions/chat` → voz natural sin emojis) y botón rojo **Colgar**, con botón central de respaldo si el navegador requiere un toque manual.
 - **Asistente comercial por texto y voz:** Asesora a comerciantes y emprendedores en español argentino, permite dictar por micrófono (`es-AR`), leer respuestas con la voz en español más natural disponible (ignorando emojis) y cerrar consultas con el botón verde grande **📲 Consultar ahora con Julio (JR) por WhatsApp**.
 - **Tres botones rápidos:** `¿Cómo funciona?`, `Tengo un negocio` y `Hablar con Julio (JR)`.
 - **Meta etiquetas Open Graph:** Vista previa optimizada para compartir el enlace en Instagram, TikTok, Facebook y WhatsApp.
