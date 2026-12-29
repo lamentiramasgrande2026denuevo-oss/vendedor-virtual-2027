@@ -1,41 +1,49 @@
 /**
  * ============================================================================
- * BURGER DEMO — Lógica del Agente Vendedor Virtual
+ * JULIO (alias JR) • JOTA ERRE — Lógica del Vendedor Virtual IA 24/7
  * ============================================================================
- * - Persistencia en localStorage (API Key, WhatsApp, menú, reglas, voz)
- * - Conexión directa a Google Gemini (gemini-2.5-flash)
- * - Reconocimiento de voz (Web Speech API en español)
+ * - Persistencia en localStorage (API Key, WhatsApp, copy y reglas)
+ * - Conexión a Google Gemini (gemini-2.5-flash) o proxy serverless opcional
+ * - Dictado por voz (Web Speech API en es-AR)
  * - Lectura en voz alta opcional (SpeechSynthesis en español)
- * - Cierre de venta automático con resumen y botón directo a WhatsApp
+ * - Cierre directo con resumen y botón grande a WhatsApp
  */
 
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'burger_demo_config_v1';
-  const TTS_STORAGE_KEY = 'burger_demo_tts_v1';
-  const ORDER_BLOCK_RE = /\[PEDIDO_CONFIRMADO\]([\s\S]*?)\[\/PEDIDO_CONFIRMADO\]/i;
+  const STORAGE_KEY = 'jr_vendedor_virtual_config_v2';
+  const TTS_STORAGE_KEY = 'jr_vendedor_virtual_tts_v2';
+  const SUMMARY_BLOCK_RE = /\[(?:RESUMEN_CONSULTA|PEDIDO_CONFIRMADO)\]([\s\S]*?)\[\/(?:RESUMEN_CONSULTA|PEDIDO_CONFIRMADO)\]/i;
 
   const DEFAULT_CFG = window.DEFAULT_CONFIG || {
-    businessName: 'Burger Demo',
-    tagline: 'Smash Burgers Artesanales',
+    businessName: 'Julio (alias JR) • JOTA ERRE',
+    tagline: 'Vendedor Virtual IA 24/7',
     logoUrl: 'assets/logo.png',
-    hoursText: 'Todos los días · 12:00 a 00:00 hs',
+    hoursText: 'En línea • Vendedor Virtual IA 24/7',
     statusMode: 'open',
-    openHour: 12,
+    openHour: 0,
     closeHour: 24,
-    whatsappNumber: '5491112345678',
+    whatsappNumber: '5493754466969',
+    headerWhatsappLabel: '📲 Hablar con Julio (JR)',
+    headerWhatsappMessage:
+      'Hola Julio (JR), vengo desde tu página de Vendedor Virtual IA y quiero consultar cómo tener uno para mi negocio.',
+    orderCtaLabel: '📲 Consultar ahora con Julio (JR) por WhatsApp',
     geminiApiKey: '',
     geminiModel: 'gemini-2.5-flash',
-    welcomeMessage: '¡Hola! ¿Cómo va? ¿Qué tenés ganas de pedir hoy?',
-    quickPrompts: ['Ver el menú', 'Promos de hoy', 'Recomendame una', 'Quiero pedir'],
+    apiProxyUrl: '',
+    welcomeMessage:
+      '¡Hola! 👋 Soy el asistente virtual de Julio (alias JR • JOTA ERRE). ' +
+      'Ayudamos a comercios y emprendedores a tener su propio vendedor con Inteligencia Artificial ' +
+      'que responde precios, habla por voz y manda los pedidos armados directo a tu WhatsApp las 24 horas. ' +
+      '¿Qué tipo de negocio tenés o querés consultar directamente con Julio?',
+    quickPrompts: ['¿Cómo funciona?', 'Tengo un negocio', 'Hablar con Julio (JR)'],
     businessKnowledge: ''
   };
 
   // --- Estado en memoria ---
   let config = loadConfig();
   let ttsEnabled = loadTtsPreference();
-  // Historial multi-turno enviado a Gemini (siempre empieza con role: 'user')
   let geminiHistory = [];
   let isWaiting = false;
   let recognition = null;
@@ -47,17 +55,14 @@
   const el = {
     brandLogo: document.getElementById('brandLogo'),
     businessName: document.getElementById('businessName'),
-    statusBadge: document.getElementById('statusBadge'),
-    statusText: document.getElementById('statusText'),
     statusDotOverlay: document.getElementById('statusDotOverlay'),
+    statusDotInline: document.getElementById('statusDotInline'),
     hoursText: document.getElementById('hoursText'),
+    headerWhatsappBtn: document.getElementById('headerWhatsappBtn'),
 
     ttsToggleBtn: document.getElementById('ttsToggleBtn'),
     resetChatBtn: document.getElementById('resetChatBtn'),
     settingsBtn: document.getElementById('settingsBtn'),
-
-    apiNoticeBanner: document.getElementById('apiNoticeBanner'),
-    openSettingsFromBannerBtn: document.getElementById('openSettingsFromBannerBtn'),
 
     chatMessages: document.getElementById('chatMessages'),
     quickPromptsBar: document.getElementById('quickPromptsBar'),
@@ -150,49 +155,62 @@
   }
 
   // ==========================================================================
-  // RENDERIZADO DEL ENCABEZADO Y ESTADO
+  // ENCABEZADO Y ENLACES DIRECTOS
   // ==========================================================================
   function isStoreOpen() {
     if (config.statusMode === 'open') return true;
     if (config.statusMode === 'closed') return false;
     const hour = new Date().getHours();
-    const openH = Number(config.openHour ?? 12);
+    const openH = Number(config.openHour ?? 0);
     const closeH = Number(config.closeHour ?? 24);
-    if (openH < closeH) {
-      return hour >= openH && hour < closeH;
-    }
-    // Horario que cruza medianoche (ej. 18 a 2)
+    if (openH < closeH) return hour >= openH && hour < closeH;
     return hour >= openH || hour < closeH;
   }
 
+  function sanitizePhone(raw) {
+    return String(raw || '').replace(/\D+/g, '');
+  }
+
+  function buildWhatsappUrl(messageText) {
+    const cleanPhone = sanitizePhone(config.whatsappNumber);
+    if (cleanPhone.length < 8) return null;
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageText)}`;
+  }
+
   function applyConfigToUI() {
-    const name = (config.businessName || 'Burger Demo').trim();
-    const hours = (config.hoursText || 'Consultar horarios').trim();
+    const name = (config.businessName || 'Julio (alias JR) • JOTA ERRE').trim();
+    const subtitle = (config.hoursText || 'En línea • Vendedor Virtual IA 24/7').trim();
     const open = isStoreOpen();
 
-    document.title = `${name} — Vendedor Virtual`;
+    document.title = `${name} — Vendedor Virtual IA 24/7`;
     el.businessName.textContent = name;
-    el.hoursText.textContent = hours;
+    el.hoursText.textContent = subtitle;
 
     if (config.logoUrl) {
       el.brandLogo.src = config.logoUrl;
       el.brandLogo.alt = `Logo de ${name}`;
     }
 
-    el.statusBadge.classList.toggle('status-open', open);
-    el.statusBadge.classList.toggle('status-closed', !open);
-    el.statusText.textContent = open ? 'Abierto ahora' : 'Cerrado ahora';
     el.statusDotOverlay.classList.toggle('is-closed', !open);
+    el.statusDotInline.classList.toggle('is-closed', !open);
 
-    const hasKey = Boolean((config.geminiApiKey || '').trim());
-    el.apiNoticeBanner.hidden = hasKey;
+    // Actualizar botón directo de WhatsApp en el encabezado
+    const headerMsg = config.headerWhatsappMessage ||
+      'Hola Julio (JR), vengo desde tu página de Vendedor Virtual IA y quiero hacerte una consulta.';
+    const headerUrl = buildWhatsappUrl(headerMsg);
+    el.headerWhatsappBtn.textContent = config.headerWhatsappLabel || '📲 Hablar con Julio (JR)';
+    if (headerUrl) {
+      el.headerWhatsappBtn.href = headerUrl;
+    } else {
+      el.headerWhatsappBtn.href = '#';
+    }
   }
 
   function renderQuickPrompts() {
     el.quickPromptsBar.innerHTML = '';
     const prompts = Array.isArray(config.quickPrompts) && config.quickPrompts.length > 0
       ? config.quickPrompts
-      : ['Ver el menú', 'Promos de hoy', 'Recomendame una', 'Quiero pedir'];
+      : ['¿Cómo funciona?', 'Tengo un negocio', 'Hablar con Julio (JR)'];
 
     prompts.forEach((label) => {
       const btn = document.createElement('button');
@@ -217,14 +235,8 @@
     geminiHistory = [];
     el.chatMessages.innerHTML = '<div class="date-divider"><span>Hoy</span></div>';
 
-    const welcome = (config.welcomeMessage || DEFAULT_CFG.welcomeMessage)
-      .replaceAll('Burger Demo', config.businessName || 'Burger Demo');
-
-    appendMessage({
-      role: 'bot',
-      text: welcome
-    });
-
+    const welcome = config.welcomeMessage || DEFAULT_CFG.welcomeMessage;
+    appendMessage({ role: 'bot', text: welcome });
     updateSendButtonState();
   }
 
@@ -237,7 +249,7 @@
   }
 
   /**
-   * Escapa HTML para evitar XSS y luego aplica formato ligero tipo WhatsApp.
+   * Escapa HTML primero (anti-XSS) y luego aplica formato ligero tipo WhatsApp.
    */
   function renderSafeMarkdown(rawText) {
     const escaped = String(rawText)
@@ -282,32 +294,28 @@
     return htmlParts.join('');
   }
 
-  function parseOrderFromReply(text) {
-    const match = String(text).match(ORDER_BLOCK_RE);
+  function parseSummaryFromReply(text) {
+    const match = String(text).match(SUMMARY_BLOCK_RE);
     if (!match) {
-      return { cleanText: String(text).trim(), orderSummary: null };
+      return { cleanText: String(text).trim(), summaryText: null };
     }
-    const orderSummary = match[1].trim();
-    const cleanText = String(text).replace(ORDER_BLOCK_RE, '').trim();
+    const summaryText = match[1].trim();
+    const cleanText = String(text).replace(SUMMARY_BLOCK_RE, '').trim();
     return {
-      cleanText: cleanText || '¡Genial! Acá tenés el resumen de tu pedido listo para enviar:',
-      orderSummary: orderSummary || null
+      cleanText: cleanText || '¡Excelente! Ya te armé el resumen listo para hablar con Julio (JR):',
+      summaryText: summaryText || null
     };
   }
 
-  function sanitizePhone(raw) {
-    return String(raw || '').replace(/\D+/g, '');
-  }
-
-  function buildOrderCard(orderSummary) {
+  function buildSummaryCard(summaryText) {
     const card = document.createElement('section');
     card.className = 'order-card';
-    card.setAttribute('aria-label', 'Resumen de tu pedido');
+    card.setAttribute('aria-label', 'Resumen de tu consulta');
 
     const header = document.createElement('div');
     header.className = 'order-card-header';
     header.innerHTML = `
-      <h3 class="order-card-title">🧾 Resumen de tu pedido</h3>
+      <h3 class="order-card-title">📋 Resumen de tu consulta</h3>
       <span class="order-card-badge">Listo</span>
     `;
     card.appendChild(header);
@@ -315,12 +323,12 @@
     const body = document.createElement('div');
     body.className = 'order-card-body';
 
-    const lines = orderSummary.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    lines.forEach((line) => {
+    const lines = summaryText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    lines.forEach((line, idx) => {
       const div = document.createElement('div');
-      const isTotal = /total/i.test(line);
-      if (isTotal) div.className = 'order-line-total';
-      // Limpiamos asteriscos de Markdown de WhatsApp para la vista visual
+      if (idx === 0 || /comercio|negocio|total|inter[eé]s/i.test(line)) {
+        div.className = idx === 0 ? 'order-line-lead' : 'order-line-emphasis';
+      }
       div.textContent = line.replace(/\*/g, '');
       body.appendChild(div);
     });
@@ -329,32 +337,29 @@
     const actions = document.createElement('div');
     actions.className = 'order-card-actions';
 
-    const cleanPhone = sanitizePhone(config.whatsappNumber);
-    const hasValidPhone = cleanPhone.length >= 8;
-
+    const waUrl = buildWhatsappUrl(summaryText);
     const waBtn = document.createElement('a');
     waBtn.className = 'whatsapp-cta';
-    waBtn.textContent = '📲 Enviar pedido por WhatsApp';
+    waBtn.textContent = config.orderCtaLabel || '📲 Consultar ahora con Julio (JR) por WhatsApp';
 
-    if (hasValidPhone) {
-      const encoded = encodeURIComponent(orderSummary);
-      waBtn.href = `https://wa.me/${cleanPhone}?text=${encoded}`;
+    if (waUrl) {
+      waBtn.href = waUrl;
       waBtn.target = '_blank';
       waBtn.rel = 'noopener noreferrer';
     } else {
       waBtn.href = '#';
       waBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        showToast('Configurá el número de WhatsApp del comercio en ⚙️');
+        showToast('Configurá el número de WhatsApp en ⚙️ Configuración.');
         openSettingsModal();
       });
     }
     actions.appendChild(waBtn);
 
-    if (!hasValidPhone) {
+    if (!waUrl) {
       const warn = document.createElement('div');
       warn.className = 'order-warning';
-      warn.textContent = 'Falta configurar el WhatsApp del comercio en ⚙️ Configuración.';
+      warn.textContent = 'Falta configurar el WhatsApp de contacto en ⚙️ Configuración.';
       actions.appendChild(warn);
     }
 
@@ -367,7 +372,7 @@
     copyBtn.textContent = 'Copiar resumen';
     copyBtn.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(orderSummary);
+        await navigator.clipboard.writeText(summaryText);
         showToast('Resumen copiado al portapapeles');
       } catch {
         showToast('No se pudo copiar automáticamente');
@@ -377,10 +382,10 @@
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'order-link-btn';
-    editBtn.textContent = 'Modificar pedido';
+    editBtn.textContent = 'Agregar un dato';
     editBtn.addEventListener('click', () => {
       el.messageInput.focus();
-      el.messageInput.placeholder = 'Decime qué querés cambiar o agregar...';
+      el.messageInput.placeholder = 'Contame el nombre de tu negocio o rubro...';
     });
 
     secondary.appendChild(copyBtn);
@@ -391,10 +396,10 @@
     return card;
   }
 
-  function appendMessage({ role, text, orderSummary = null, isError = false }) {
+  function appendMessage({ role, text, summaryText = null, isError = false }) {
     const row = document.createElement('div');
     row.className = `message-row ${role}`;
-    if (orderSummary) row.classList.add('has-order');
+    if (summaryText) row.classList.add('has-order');
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
@@ -423,8 +428,8 @@
     bubble.appendChild(meta);
     row.appendChild(bubble);
 
-    if (orderSummary) {
-      row.appendChild(buildOrderCard(orderSummary));
+    if (summaryText) {
+      row.appendChild(buildSummaryCard(summaryText));
     }
 
     el.chatMessages.appendChild(row);
@@ -456,10 +461,13 @@
     requestAnimationFrame(() => {
       el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
     });
+    setTimeout(() => {
+      el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    }, 180);
   }
 
   // ==========================================================================
-  // ENVÍO DE MENSAJES Y CONEXIÓN A GEMINI
+  // ENVÍO DE MENSAJES Y CONEXIÓN A IA (GEMINI / PROXY / ASISTENTE LOCAL)
   // ==========================================================================
   async function handleSendMessage() {
     const text = el.messageInput.value.trim();
@@ -468,10 +476,9 @@
     if (isListening) stopListening();
     stopSpeaking();
 
-    // Limpiar input y mostrar mensaje del cliente
     el.messageInput.value = '';
     autoResizeTextarea();
-    el.messageInput.placeholder = 'Escribí tu pedido o consulta...';
+    el.messageInput.placeholder = 'Escribí tu negocio o consulta...';
     updateSendButtonState();
 
     appendMessage({ role: 'user', text });
@@ -480,29 +487,31 @@
     appendTypingIndicator();
 
     const apiKey = (config.geminiApiKey || '').trim();
+    const proxyUrl = (config.apiProxyUrl || '').trim();
 
     try {
       let rawReply;
-      if (apiKey) {
+      if (proxyUrl) {
+        rawReply = await callProxyAPI(proxyUrl, text);
+      } else if (apiKey) {
         rawReply = await callGeminiAPI(apiKey, text);
       } else {
-        // Modo vista previa amigable si todavía no cargaron la API Key
-        await delay(650);
-        rawReply = buildDemoPreviewReply(text);
+        await delay(550);
+        rawReply = buildLocalAssistantReply(text);
       }
 
       removeTypingIndicator();
-      const { cleanText, orderSummary } = parseOrderFromReply(rawReply);
+      const { cleanText, summaryText } = parseSummaryFromReply(rawReply);
 
       appendMessage({
         role: 'bot',
         text: cleanText,
-        orderSummary
+        summaryText
       });
 
       if (ttsEnabled) {
-        const spokenText = orderSummary
-          ? `${cleanText} Ya tenés listo el botón verde para enviar el pedido por WhatsApp.`
+        const spokenText = summaryText
+          ? `${cleanText} Ya tenés listo el botón verde para consultar ahora con Julio por WhatsApp.`
           : cleanText;
         speakText(spokenText);
       }
@@ -510,7 +519,7 @@
       removeTypingIndicator();
       appendMessage({
         role: 'bot',
-        text: err.userMessage || 'Ups, hubo un problema al conectar con el vendedor IA. Probá de nuevo en un ratito.',
+        text: err.userMessage || 'Ups, hubo un problema de conexión. Probá de nuevo o tocá el botón verde de arriba para hablar directo con Julio (JR).',
         isError: true
       });
     } finally {
@@ -520,39 +529,76 @@
   }
 
   function buildSystemInstruction() {
-    const name = (config.businessName || 'Burger Demo').trim();
-    const hours = (config.hoursText || 'Todos los días · 12:00 a 00:00 hs').trim();
-    const status = isStoreOpen() ? 'ABIERTO ahora' : 'CERRADO en este momento';
+    const name = (config.businessName || 'Julio (alias JR) • JOTA ERRE').trim();
+    const subtitle = (config.hoursText || 'En línea • Vendedor Virtual IA 24/7').trim();
     const knowledge = (config.businessKnowledge || '').trim();
 
-    return `Sos el vendedor virtual oficial de "${name}".
-Estado actual del local: ${status}. Horario: ${hours}.
+    return `Sos el asistente comercial oficial de "${name}".
+Estado actual: ${subtitle}.
 
-Tu objetivo es atender a los clientes como el mejor vendedor de mostrador/WhatsApp de Argentina:
-- Hablá en español argentino natural y cercano (voseo: "tenés", "querés", "dale", "buenísimo").
-- Sé amable, persuasivo, claro y breve (ideal para leer en el celular).
-- Basate ESTRICTAMENTE en el catálogo, precios, promociones y reglas de abajo. No inventes productos ni precios.
-- Cuando sea útil, sugerí sutilmente un combo, bebida o acompañamiento.
+Tu misión es asesorar a comerciantes y emprendedores que llegan desde Instagram, TikTok, Facebook y WhatsApp para que contraten su propio Vendedor Virtual IA personalizado.
 
-=== INFORMACIÓN, MENÚ Y REGLAS DEL NEGOCIO ===
+Estilo obligatorio:
+- Español argentino natural, cercano, amable y persuasivo (voseo: "tenés", "querés", "dale", "buenísimo").
+- Mensajes breves, claros y fáciles de leer desde el celular (3 a 5 líneas).
+- Preguntales qué rubro o negocio tienen y explicá cómo Julio (JOTA ERRE) les arma su propia página con asistente de voz y texto que atiende las 24 horas sin abonos caros.
+- No inventes precios fijos ni promociones que no figuren abajo.
+
+=== INFORMACIÓN Y REGLAS DEL SERVICIO ===
 ${knowledge}
 
-=== REGLA CRÍTICA DE CIERRE DE PEDIDO ===
-SOLO cuando el cliente ya haya CONFIRMADO qué productos quiere pedir (por ejemplo dice "dale, confirmo", "quiero eso", "mandame esas dos", "sí, cerralo", "armame el pedido"), incluí al FINAL de tu respuesta un bloque exacto con este formato (y sin usar triple backticks):
+=== REGLA DE CIERRE A WHATSAPP ===
+Apenas el cliente muestre interés, pregunte precios/cómo contratar, comparta su rubro/comercio, o pida hablar con Julio (JR):
+1. Si todavía no dijo el nombre de su comercio y su rubro, pedíselos brevemente en el mensaje.
+2. Incluí al FINAL de tu respuesta el resumen exacto con este formato (sin triple backticks) para mostrar automáticamente el botón verde "📲 Consultar ahora con Julio (JR) por WhatsApp":
 
-[PEDIDO_CONFIRMADO]
-*Pedido - ${name}*
-• [Cantidad]x [Producto] ($[precio unitario o subtotal])
-...
-*Total estimado:* $[total]
-*Modalidad:* [Retiro en local / Envío a domicilio (dirección si la dio) / A confirmar]
-*Medio de pago:* [El que indicó / A confirmar]
-*Notas:* [Solo si pidió cambios, sin cebolla, etc.]
-[/PEDIDO_CONFIRMADO]
+[RESUMEN_CONSULTA]
+*Consulta Vendedor Virtual IA - JOTA ERRE*
+• *Comercio:* [Nombre si lo dijo / A confirmar]
+• *Rubro:* [Rubro si lo dijo / A confirmar]
+• *Interés / Consulta:* [Resumen breve de lo que necesita]
+• *Origen:* Asistente Virtual Web
+[/RESUMEN_CONSULTA]
 
-Si el cliente todavía está preguntando, mirando el menú o no confirmó qué llevar, NO incluyas el bloque [PEDIDO_CONFIRMADO].
-Si luego de confirmar el cliente cambia o agrega algo, volvé a incluir un bloque [PEDIDO_CONFIRMADO] actualizado con el nuevo total.
-Revisá con cuidado todas las cuentas matemáticas antes de escribir el total estimado.`;
+Si el cliente todavía solo está haciendo una pregunta general ("¿qué es esto?", "¿cómo funciona?") y no mostró interés en contratar ni pidió hablar con Julio, respondé breve y cerrá preguntándole qué tipo de negocio tiene, sin el bloque todavía.
+Si agrega o corrige el nombre de su comercio o rubro, devolvé un bloque [RESUMEN_CONSULTA] actualizado.`;
+  }
+
+  async function callProxyAPI(proxyUrl, userMessage) {
+    const nextHistory = [
+      ...geminiHistory,
+      { role: 'user', parts: [{ text: userMessage }] }
+    ];
+
+    const response = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: buildSystemInstruction(),
+        contents: nextHistory
+      })
+    });
+
+    if (!response.ok) {
+      const proxyErr = new Error(`Proxy HTTP ${response.status}`);
+      proxyErr.userMessage = 'No se pudo conectar con el asistente IA en este momento. Podés escribirle directo a Julio (JR) desde el botón verde.';
+      throw proxyErr;
+    }
+
+    const data = await response.json();
+    const replyText = (data?.reply || '').trim();
+    if (!replyText) {
+      const emptyErr = new Error('Empty proxy response');
+      emptyErr.userMessage = 'No recibí respuesta. Probá de nuevo o tocá "Hablar con Julio (JR)".';
+      throw emptyErr;
+    }
+
+    geminiHistory = [
+      ...nextHistory,
+      { role: 'model', parts: [{ text: replyText }] }
+    ].slice(-24);
+
+    return replyText;
   }
 
   async function callGeminiAPI(apiKey, userMessage) {
@@ -584,29 +630,21 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
       });
     } catch {
       const networkErr = new Error('Network error');
-      networkErr.userMessage = 'No se pudo conectar con Google Gemini. Revisá tu conexión a internet e intentá de nuevo.';
+      networkErr.userMessage = 'No se pudo conectar con Google Gemini. Revisá tu conexión o tocá el botón verde para hablar directo con Julio (JR).';
       throw networkErr;
     }
 
     if (!response.ok) {
-      let detail = '';
-      try {
-        const errJson = await response.json();
-        detail = errJson?.error?.message || '';
-      } catch {
-        detail = '';
-      }
-
-      const apiErr = new Error(`HTTP ${response.status}: ${detail}`);
+      const apiErr = new Error(`HTTP ${response.status}`);
       if (response.status === 400 || response.status === 401 || response.status === 403) {
         apiErr.userMessage =
-          'La API Key de Gemini no es válida o no tiene permisos. Tocá el ícono ⚙️ arriba a la derecha para revisarla.';
+          'La API Key configurada no es válida o venció. Revisala en ⚙️ Configuración o hablale directo a Julio (JR) por WhatsApp.';
       } else if (response.status === 429) {
         apiErr.userMessage =
-          'Se alcanzó el límite temporal de consultas de la API Key. Esperá unos segundos y probá de nuevo.';
+          'Hay muchas consultas en este momento. Esperá unos segundos o tocá el botón verde para hablar directo con Julio (JR).';
       } else {
         apiErr.userMessage =
-          `Error de Gemini (${response.status}). Verificá tu API Key en ⚙️ o intentá nuevamente.`;
+          `Error de Gemini (${response.status}). Podés consultar directamente con Julio (JR) por WhatsApp.`;
       }
       throw apiErr;
     }
@@ -619,81 +657,81 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
 
     if (!replyText) {
       const emptyErr = new Error('Empty response');
-      emptyErr.userMessage = 'No recibí respuesta del modelo. Probá reformular tu mensaje.';
+      emptyErr.userMessage = 'No recibí respuesta del modelo. Probá reformular tu consulta.';
       throw emptyErr;
     }
 
-    // Guardamos el turno exitoso en el historial
     geminiHistory = [
       ...nextHistory,
       { role: 'model', parts: [{ text: replyText }] }
-    ];
-
-    // Mantenemos el historial acotado para rapidez y bajo consumo de tokens
-    if (geminiHistory.length > 24) {
-      geminiHistory = geminiHistory.slice(-24);
-    }
+    ].slice(-24);
 
     return replyText;
   }
 
   /**
-   * Respuesta simulada únicamente cuando no hay API Key guardada, para que
-   * cualquier persona pueda probar la interfaz y el botón de WhatsApp al instante.
+   * Flujo comercial guiado cuando no hay API Key / proxy conectado en el
+   * navegador, para que los visitantes de redes sociales siempre reciban una
+   * atención rápida, útil y con cierre directo al WhatsApp de Julio (JR).
    */
-  function buildDemoPreviewReply(input) {
+  function buildLocalAssistantReply(input) {
     const q = input.toLowerCase();
-    const name = config.businessName || 'Burger Demo';
+    const trimmed = input.trim();
 
-    if (/confirm|quiero pedir|combo d[uú]o|mandame|cerralo|armame|dame\s+1|dame\s+2|llevo/.test(q)) {
-      return (
-        `¡Excelente elección! Ya te armé el pedido de prueba de **${name}** para que veas cómo queda el cierre directo por WhatsApp.\n\n` +
-        `_(Para atención libre con IA real, pegá tu API Key de Gemini en ⚙️)_` +
-        `\n\n[PEDIDO_CONFIRMADO]\n` +
-        `*Pedido - ${name}*\n` +
-        `• 1x Combo Dúo Smash (2 Doble Cheese + Papas Cheddar y Panceta + 2 Gaseosas) — $28.900\n` +
-        `*Total estimado:* $28.900 (¡Envío gratis!)\n` +
-        `*Modalidad:* A confirmar (Retiro o Envío)\n` +
-        `*Medio de pago:* A confirmar\n` +
-        `[/PEDIDO_CONFIRMADO]`
-      );
+    // Guardamos el turno local para mantener contexto simple
+    geminiHistory.push({ role: 'user', parts: [{ text: trimmed }] });
+
+    const isDirectWhatsapp = /hablar con julio|jr\b|jota erre|whatsapp|contact|llamar|escribirle/.test(q);
+    const isPricingOrHire = /precio|cu[aá]nto|sale|vale|costo|presupuesto|contrat|quiero uno|me interesa|armar|abono|plan/.test(q);
+    const isHasBusiness = /tengo un|tengo una|mi negocio|mi local|mi comercio|emprend|vendo|pizzer|burger|hamburg|ropa|indumentaria|barber|peluqu|helad|caf[eé]|rotiser|ferreter|kiosco|panader|veterinar|est[eé]tica|restaur|delivery|tienda/.test(q);
+    const isHowItWorks = /c[oó]mo funciona|que incluye|qu[eé] hace|explic|info|informaci[oó]n|demo/.test(q);
+
+    let reply;
+
+    if (isHowItWorks && !isPricingOrHire && !isHasBusiness) {
+      reply =
+        'Es súper simple: **Julio (JR • JOTA ERRE)** te arma tu propia página web con un **Vendedor Virtual IA** cargado con tus precios, promos y reglas.\n\n' +
+        '• Responde al instante **por texto y por voz**, las 24 horas.\n' +
+        '• Arma el pedido completo y te lo manda listo a tu **WhatsApp**.\n' +
+        '• Sin abonos caros ni configuraciones complicadas.\n\n' +
+        '¿Qué rubro o negocio tenés? Contame así te muestro cómo se adapta al tuyo.';
+    } else if (isDirectWhatsapp) {
+      reply =
+        '¡Buenísimo! Para que **Julio (JR)** te asesore al toque, contame si querés el **nombre de tu comercio y tu rubro**, o tocá directamente el botón verde de abajo y enviale tu consulta por WhatsApp.' +
+        '\n\n[RESUMEN_CONSULTA]\n' +
+        '*Consulta Vendedor Virtual IA - JOTA ERRE*\n' +
+        '• *Comercio:* A confirmar\n' +
+        '• *Rubro:* A confirmar\n' +
+        '• *Interés:* Quiero hablar directamente con Julio (JR) sobre mi propio Vendedor Virtual IA\n' +
+        '• *Origen:* Asistente Virtual Web\n' +
+        '[/RESUMEN_CONSULTA]';
+    } else if (isPricingOrHire || isHasBusiness) {
+      const detail = trimmed.length <= 140 ? trimmed : trimmed.slice(0, 140) + '...';
+      reply =
+        '¡Me encanta! Un Vendedor Virtual IA se adapta perfecto para responder precios, tomar consultas por voz/texto y enviarte todo armado al WhatsApp las 24 hs, sin abonos caros.\n\n' +
+        'Si querés agregar el **nombre de tu comercio** y tu **rubro**, escribímelo acá abajo. ¡O tocá el botón verde para recibir tu presupuesto personalizado directo de **Julio (JR)**!' +
+        '\n\n[RESUMEN_CONSULTA]\n' +
+        '*Consulta Vendedor Virtual IA - JOTA ERRE*\n' +
+        '• *Comercio / Rubro:* A confirmar con Julio\n' +
+        `• *Mensaje:* ${detail}\n` +
+        '• *Interés:* Quiero info y presupuesto para tener mi propio Vendedor Virtual IA\n' +
+        '• *Origen:* Asistente Virtual Web\n' +
+        '[/RESUMEN_CONSULTA]';
+    } else {
+      reply =
+        '¡Gracias por escribir! Con **Julio (JR • JOTA ERRE)** podés tener tu propia página con asistente de voz y texto atendiendo las 24 horas y mandando cada pedido directo a tu WhatsApp, sin abonos caros.\n\n' +
+        'Contame el **nombre de tu comercio** y **qué vendés o hacés**, o tocá el botón verde para hablar directo con Julio (JR).' +
+        '\n\n[RESUMEN_CONSULTA]\n' +
+        '*Consulta Vendedor Virtual IA - JOTA ERRE*\n' +
+        '• *Comercio:* A confirmar\n' +
+        '• *Rubro:* A confirmar\n' +
+        `• *Consulta:* ${trimmed.slice(0, 140)}\n` +
+        '• *Origen:* Asistente Virtual Web\n' +
+        '[/RESUMEN_CONSULTA]';
     }
 
-    if (/promo|oferta|descuento|combo/.test(q)) {
-      return (
-        `¡Estas son las promos estrella de hoy en **${name}**!\n` +
-        `• **Combo Dúo Smash** — $28.900 (2 Doble Cheese + Papas Cheddar y Panceta + 2 Gaseosas, ¡ahorrás $5.000!)\n` +
-        `• **Combo Individual Pro** — $14.200 (Bacon BBQ Crunch + Gaseosa)\n` +
-        `• **Promo Bajón** — $10.200 (Clásica Smash Simple + Gaseosa)\n` +
-        `• **10% OFF** en efectivo retirando por el local.\n\n` +
-        `¿Querés que te arme el **Combo Dúo Smash**? *(Modo demo: conectá tu API Key en ⚙️)*`
-      );
-    }
-
-    if (/men[uú]|carta|precio|burger|hamburguesa|qué tenés|que tenes/.test(q)) {
-      return (
-        `¡Acá tenés nuestras burgers! Todas salen con papas fritas clásicas:\n` +
-        `• **Clásica Smash Simple** — $8.500\n` +
-        `• **Doble Cheese Smash** — $11.500 _(la más pedida)_\n` +
-        `• **Bacon BBQ Crunch** — $12.900\n` +
-        `• **Americana Deluxe** — $12.200\n` +
-        `• **Crispy Chicken** — $10.800\n` +
-        `• **Veggie Not-Smash** — $11.000\n\n` +
-        `¿Te tienta alguna o te paso las promos? *(Modo demo: pegá tu API Key en ⚙️)*`
-      );
-    }
-
-    if (/recom|mejor|favorit|popular|rica/.test(q)) {
-      return (
-        `Si es tu primera vez en **${name}**, la fija es la **Doble Cheese Smash ($11.500)**: doble medallón, cuádruple cheddar, cebolla caramelizada y mayo ahumada.\n\n` +
-        `Y si son dos, el **Combo Dúo Smash ($28.900)** te cierra redondo con papas cheddar y panceta + 2 gaseosas. ¿Te lo confirmo?`
-      );
-    }
-
-    return (
-      `¡Gracias por escribir a **${name}**! Estás en **modo vista previa** porque todavía no cargaste tu API Key de Google Gemini.\n\n` +
-      `Tocá el engranaje ⚙️ arriba a la derecha para pegar tu clave y activar el vendedor IA real, o probá los botones **"Ver el menú"**, **"Promos de hoy"** o **"Quiero pedir"** para ver cómo se arma el botón de WhatsApp.`
-    );
+    geminiHistory.push({ role: 'model', parts: [{ text: reply }] });
+    return reply;
   }
 
   function delay(ms) {
@@ -892,14 +930,13 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
     closeSettingsModal();
     showToast('Configuración guardada en este navegador');
 
-    // Si todavía no había mensajes del usuario y cambió nombre o bienvenida, actualizamos el saludo
     if (geminiHistory.length === 0 && (welcomeChanged || nameChanged)) {
       startNewConversation();
     }
   }
 
   function handleRestoreDefaults() {
-    const confirmed = window.confirm('¿Querés restaurar los datos de ejemplo de Burger Demo? Se borrará la API Key guardada.');
+    const confirmed = window.confirm('¿Querés restaurar los valores por defecto de Julio (JR • JOTA ERRE)?');
     if (!confirmed) return;
 
     try {
@@ -911,7 +948,7 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
     applyConfigToUI();
     closeSettingsModal();
     startNewConversation();
-    showToast('Datos de demo restaurados');
+    showToast('Valores restaurados');
   }
 
   // ==========================================================================
@@ -937,7 +974,6 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
   }
 
   function bindEvents() {
-    // Envío de mensajes
     el.chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       handleSendMessage();
@@ -955,12 +991,18 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
       }
     });
 
-    // Micrófono
+    el.headerWhatsappBtn.addEventListener('click', (e) => {
+      if (!buildWhatsappUrl('test')) {
+        e.preventDefault();
+        showToast('Configurá el WhatsApp en ⚙️ Configuración.');
+        openSettingsModal();
+      }
+    });
+
     if (recognition) {
       el.micBtn.addEventListener('click', toggleListening);
     }
 
-    // Lectura en voz alta
     el.ttsToggleBtn.addEventListener('click', () => {
       if (!('speechSynthesis' in window)) {
         showToast('Tu navegador no soporta lectura en voz alta.');
@@ -977,15 +1019,12 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
       }
     });
 
-    // Reiniciar chat
     el.resetChatBtn.addEventListener('click', () => {
       startNewConversation();
       showToast('Conversación reiniciada');
     });
 
-    // Modal de configuración
     el.settingsBtn.addEventListener('click', openSettingsModal);
-    el.openSettingsFromBannerBtn.addEventListener('click', openSettingsModal);
     el.closeSettingsBtn.addEventListener('click', closeSettingsModal);
     el.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
     el.settingsForm.addEventListener('submit', handleSaveSettings);
@@ -1008,14 +1047,12 @@ Revisá con cuidado todas las cuentas matemáticas antes de escribir el total es
       }
     });
 
-    // Cargar voces async en Chrome/Android
     if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
       window.speechSynthesis.onvoiceschanged = () => {
         window.speechSynthesis.getVoices();
       };
     }
 
-    // Re-evaluar estado Abierto/Cerrado cada minuto si está en modo 'auto'
     setInterval(() => {
       if (config.statusMode === 'auto') applyConfigToUI();
     }, 60_000);

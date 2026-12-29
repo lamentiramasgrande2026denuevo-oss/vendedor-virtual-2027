@@ -1,29 +1,26 @@
-# Burger Demo — Agente Vendedor Virtual con IA
+# Julio (alias JR) • JOTA ERRE — Vendedor Virtual IA 24/7
 
-Aplicación web estática, rápida y **mobile-first** que funciona como vendedor virtual con Inteligencia Artificial (`gemini-2.5-flash`) y cierre de pedido directo a **WhatsApp** sin backend ni costos de servidor.
+Página oficial *mobile-first* del **Vendedor Virtual con Inteligencia Artificial** de **Julio (alias JR • JOTA ERRE)**, lista para compartir en Instagram, TikTok, Facebook y WhatsApp y desplegar gratis en Vercel o Netlify.
+
+## Qué incluye
+
+- **Encabezado de marca:** Logo `JR`, nombre **Julio (alias JR) • JOTA ERRE**, subtítulo **En línea • Vendedor Virtual IA 24/7** y botón verde directo **📲 Hablar con Julio (JR)** al WhatsApp `+54 9 3754 466969`.
+- **Asistente comercial por texto y voz:** Asesora a comerciantes y emprendedores en español argentino, permite dictar por micrófono (`es-AR`), activar lectura en voz alta y cerrar consultas con el botón verde grande **📲 Consultar ahora con Julio (JR) por WhatsApp**.
+- **Tres botones rápidos:** `¿Cómo funciona?`, `Tengo un negocio` y `Hablar con Julio (JR)`.
+- **Meta etiquetas Open Graph:** Vista previa optimizada para compartir el enlace en Instagram, TikTok, Facebook y WhatsApp.
+- **Panel oculto (⚙️):** Permite editar nombre, WhatsApp, saludo, base de conocimiento y probar tu API Key de Google Gemini en `localStorage`.
 
 ## Archivos principales
 
-- `config.js`: **Único archivo que necesitás editar** para cambiar el nombre del comercio, logo, horario, número de WhatsApp, mensaje de bienvenida, atajos rápidos, menú, precios, promociones y reglas de atención.
-- `index.html`: Estructura semántica y modal de configuración.
-- `styles.css`: Diseño responsive estilo chat moderno con tarjeta de resumen de pedido.
-- `app.js`: Conexión a Google Gemini, persistencia en `localStorage`, dictado por voz (`es-AR`), lectura en voz alta opcional y generación de enlace `https://wa.me/...`.
-- `assets/logo.png`: Logo circular de ejemplo para Burger Demo.
+- `config.js`: Datos editables de la marca, WhatsApp, saludo inicial, botones rápidos y reglas comerciales.
+- `index.html`: Estructura principal y etiquetas Open Graph.
+- `styles.css`: Diseño *mobile-first* adaptable a celulares y escritorio.
+- `app.js`: Lógica de chat, voz, conexión a Gemini / proxy serverless y cierre a WhatsApp.
+- `assets/logo.png` y `assets/og-logo.png`: Identidad visual `JR`.
 
-## Cómo probarlo en 1 minuto
+## Seguridad de la API Key
 
-1. Abrí `index.html` en tu navegador (o levantá un servidor estático local con `npx serve .` o `python3 -m http.server 8080`).
-2. Tocá el ícono de **engranaje (⚙️)** en la esquina superior derecha.
-3. Pegá tu API Key gratis de [Google AI Studio](https://aistudio.google.com/apikey), tu número de WhatsApp (ej: `5491112345678`) y ajustá el menú si querés.
-4. Tocá **Guardar cambios**. Todo queda guardado en el `localStorage` de tu navegador.
+Por seguridad, este repositorio público **no incluye ninguna API Key real de Gemini** hardcodeada en el código del navegador.
 
-> **Nota:** Mientras no cargues una API Key, la app funciona en modo vista previa simulado para que puedas mostrar el flujo completo y la tarjeta de **📲 Enviar pedido por WhatsApp**.
-
-## Cómo subirla gratis a Netlify o Vercel
-
-- **Netlify:** Entrá a [app.netlify.com/drop](https://app.netlify.com/drop) y arrastrá la carpeta `burger-demo` completa. Listo.
-- **Vercel:** Subí la carpeta a un repositorio de GitHub e importalo en Vercel sin comando de build (`Framework Preset: Other`).
-
-## Nota de seguridad
-
-En demos o pruebas locales, guardar la API Key en `localStorage` es práctico y rápido. Si vas a publicar la app para tráfico masivo de clientes, se recomienda poner un pequeño proxy backend (por ejemplo, una Netlify/Vercel Function) para no exponer tu clave de Gemini en el navegador del cliente.
+- **Para pruebas/demos:** Tocá ⚙️ en la esquina superior derecha y pegá tu clave de [Google AI Studio](https://aistudio.google.com/apikey) (se guarda únicamente en tu `localStorage`).
+- **Para producción pública (sin que el visitante tenga que configurar nada):** Agregá una función serverless (`api/chat.js` en Vercel o `netlify/functions/chat.js` en Netlify) con la variable de entorno `GEMINI_API_KEY`, y apuntá `apiProxyUrl` en `config.js` a esa ruta.

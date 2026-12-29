@@ -1,106 +1,83 @@
 /**
  * ============================================================================
- * CONFIGURACIÓN CENTRAL DEL COMERCIO — EDITÁ TODOS LOS DATOS ACÁ
+ * CONFIGURACIÓN CENTRAL — JULIO (alias JR) • JOTA ERRE
  * ============================================================================
- * Este es el único archivo que necesitás editar para adaptar la app a otro
- * comercio (pizzería, heladería, cafetería, ferretería, tienda de ropa, etc.).
+ * Todos los datos principales del negocio en un solo lugar.
+ * Los cambios guardados desde ⚙️ Configuración se almacenan en localStorage
+ * del navegador y tienen prioridad sobre estos valores por defecto.
  *
- * Nota: Los cambios que se hagan desde el botón de Configuración (⚙️) en la
- * página se guardan en localStorage del navegador y tienen prioridad sobre
- * estos valores por defecto.
+ * Seguridad: Nunca subas una API Key real a un repositorio público de GitHub.
+ * Cargá la clave en ⚙️ Configuración (localStorage) o conectá una función
+ * serverless con la variable de entorno GEMINI_API_KEY en Vercel/Netlify.
  */
 
 window.DEFAULT_CONFIG = {
-  // --- Identidad del negocio ---
-  businessName: 'Burger Demo',
-  tagline: 'Smash Burgers Artesanales',
+  // --- Identidad de marca ---
+  businessName: 'Julio (alias JR) • JOTA ERRE',
+  tagline: 'Vendedor Virtual IA 24/7',
   logoUrl: 'assets/logo.png',
 
-  // --- Horario y estado ---
-  hoursText: 'Todos los días · 12:00 a 00:00 hs',
-  // 'open'   -> Muestra siempre "Abierto ahora" en verde (ideal para demos)
-  // 'auto'   -> Calcula automáticamente según openHour y closeHour
-  // 'closed' -> Muestra "Cerrado ahora"
-  statusMode: 'open',
-  openHour: 12,   // Hora de apertura (0-23) para modo 'auto'
-  closeHour: 24,  // Hora de cierre (1-24, usar 24 para medianoche) para modo 'auto'
+  // --- Estado / Subtítulo del encabezado ---
+  hoursText: 'En línea • Vendedor Virtual IA 24/7',
+  statusLabelOpen: 'En línea',
+  statusLabelClosed: 'Fuera de horario',
+  statusMode: 'open', // 'open' | 'auto' | 'closed'
+  openHour: 0,
+  closeHour: 24,
 
-  // --- WhatsApp del comercio ---
-  // Incluir código de país sin "+" ni espacios (ej. Argentina: 5491112345678)
-  whatsappNumber: '5491112345678',
+  // --- WhatsApp oficial de Julio (JR) ---
+  // Formato internacional sin "+" ni espacios
+  whatsappNumber: '5493754466969',
+  headerWhatsappLabel: '📲 Hablar con Julio (JR)',
+  headerWhatsappMessage:
+    'Hola Julio (JR), vengo desde tu página de Vendedor Virtual IA y quiero consultar cómo tener uno para mi negocio.',
+  orderCtaLabel: '📲 Consultar ahora con Julio (JR) por WhatsApp',
 
   // --- Conexión Google Gemini ---
-  // Dejar vacío en producción pública; para demos podés pegarla en ⚙️ Configuración
-  // (se guarda únicamente en el localStorage de tu navegador).
+  // Dejar vacío en repositorios públicos por seguridad.
   geminiApiKey: '',
   geminiModel: 'gemini-2.5-flash',
+  // Opcional: URL de proxy serverless (ej. '/api/chat') para producción pública
+  apiProxyUrl: '',
 
-  // --- Mensaje inicial del vendedor ---
+  // --- Saludo inicial ---
   welcomeMessage:
-    '¡Hola! ¿Cómo va? Soy el asistente de **Burger Demo**.\n' +
-    'Te ayudo a elegir la mejor burger, aprovechar las promos de hoy y dejar tu pedido listo para enviar por WhatsApp.\n\n' +
-    '¿Qué tenés ganas de comer hoy?',
+    '¡Hola! 👋 Soy el asistente virtual de Julio (alias JR • JOTA ERRE). ' +
+    'Ayudamos a comercios y emprendedores a tener su propio vendedor con Inteligencia Artificial ' +
+    'que responde precios, habla por voz y manda los pedidos armados directo a tu WhatsApp las 24 horas. ' +
+    '¿Qué tipo de negocio tenés o querés consultar directamente con Julio?',
 
-  // --- Atajos rápidos sobre la caja de texto ---
+  // --- Tres botones rápidos sobre la caja de texto ---
   quickPrompts: [
-    'Ver el menú',
-    'Promos de hoy',
-    'Recomendame una',
-    'Quiero pedir'
+    '¿Cómo funciona?',
+    'Tengo un negocio',
+    'Hablar con Julio (JR)'
   ],
 
-  // --- Catálogo, precios, promociones y reglas del negocio ---
-  // Todo este texto se envía como instrucción del sistema (system_instruction)
-  // a Google Gemini para que responda como un vendedor experto de tu local.
-  businessKnowledge: `=== DATOS DEL COMERCIO ===
-Nombre: Burger Demo
-Rubro: Hamburguesería artesanal (smash burgers), papas y bebidas.
-Dirección (retiro en local): Av. Corrientes 1234, CABA.
-Horario: Todos los días de 12:00 a 00:00 hs.
-Tiempo estimado: 25 a 35 min retiro / 35 a 50 min envío.
-Envío: $1.800 (zona cercana hasta 3 km). ¡Envío GRATIS en pedidos desde $25.000!
-Medios de pago: Efectivo (10% OFF retirando en el local), Transferencia, Mercado Pago, Débito y Crédito.
+  // --- Base de conocimiento y reglas comerciales (System Instruction) ---
+  businessKnowledge: `=== IDENTIDAD DEL PROYECTO ===
+Marca: Julio (alias JR • JOTA ERRE)
+Servicio: Creación de páginas web con Agente Vendedor Virtual con Inteligencia Artificial personalizado para comercios y emprendedores.
+WhatsApp oficial de contacto directo: +54 9 3754 466969 (5493754466969).
+Disponibilidad del asistente: 24 horas, los 7 días de la semana.
 
-=== HAMBURGUESAS (Todas incluyen papas fritas clásicas) ===
-• Clásica Smash Simple — $8.500
-  Medallón de 100g, doble cheddar, cebolla brunoise, pepinillos y salsa de la casa en pan de papa.
-• Doble Cheese Smash — $11.500 (LA MÁS PEDIDA)
-  Doble medallón smash de 100g, cuádruple cheddar fundido, cebolla caramelizada y mayo ahumada.
-• Bacon BBQ Crunch — $12.900
-  Doble medallón, triple cheddar, panceta crocante, aros de cebolla y salsa BBQ artesanal.
-• Americana Deluxe — $12.200
-  Doble medallón, cheddar, lechuga fresca, tomate, pepinillos y salsa tártara casera.
-• Crispy Chicken — $10.800
-  Pollo frito extra crocante, cheddar, coleslaw fresca y alioli de limón.
-• Veggie Not-Smash — $11.000
-  Doble medallón plant-based, cheddar (opción vegana disponible), palta, tomate y rúcula.
+=== QUÉ INCLUYE EL VENDEDOR VIRTUAL IA ===
+• Página web propia, rápida y 100% adaptable a celulares, lista para compartir en Instagram, TikTok, Facebook y WhatsApp.
+• Asistente IA entrenado con el catálogo, precios, promociones, envíos, medios de pago y reglas de cada comercio.
+• Atención por texto Y por voz (el cliente puede hablarle con el micrófono y escuchar las respuestas).
+• Cierre de venta automático: arma el resumen del pedido con detalle y total estimado y muestra un botón directo al WhatsApp del dueño.
+• Sin abonos mensuales caros ni APIs pagas de WhatsApp: el pedido llega listo directo al WhatsApp que ya usa el comercio.
+• Ideal para hamburgueserías, pizzerías, rotiserías, heladerías, cafeterías, tiendas de ropa, barberías, ferreterías, veterinarias, emprendimientos y servicios.
 
-=== EXTRAS Y ACOMPAÑAMIENTOS ===
-• Papas con Cheddar y Panceta — $5.800
-• Papas Clásicas grandes — $3.900
-• Aros de Cebolla (8 u.) — $4.800
-• Nuggets de Pollo (6 u.) — $5.500
-• Medallón extra + cheddar — $2.800
-• Extra panceta crocante — $1.900
-• Dip de salsa extra (BBQ, Mayo ahumada, Alioli o Cheddar) — $900
+=== CÓMO SE CONTRATA / PRECIOS ===
+• Cada proyecto se arma a medida según el rubro, el catálogo y las necesidades del negocio.
+• No inventes precios fijos ni descuentos: explicá que Julio (JR) pasa el presupuesto personalizado por WhatsApp sin compromiso, adaptado a tu negocio y sin abonos caros.
+• El cliente solo tiene que contar el nombre de su comercio y qué vende/ofrece para empezar.
 
-=== BEBIDAS ===
-• Gaseosa línea Coca-Cola 500ml (Común / Zero / Sprite) — $2.500
-• Agua mineral 500ml — $1.900
-• Cerveza artesanal lata 473ml (Golden / IPA) — $4.200
-• Limonada casera con menta y jengibre 500ml — $3.200
-
-=== PROMOCIONES DE HOY ===
-• Combo Dúo Smash: 2 Doble Cheese Smash + 1 Papas Cheddar y Panceta + 2 Gaseosas 500ml — $28.900 (ahorrás $5.000).
-• Combo Individual Pro: 1 Bacon BBQ Crunch (con papas) + 1 Gaseosa 500ml — $14.200.
-• Promo Bajón: 1 Clásica Smash Simple + 1 Gaseosa 500ml — $10.200.
-• 10% OFF pagando en efectivo al retirar en el local.
-
-=== REGLAS DE ATENCIÓN Y VENTA ===
-- Hablá en español argentino natural y cercano (voseo: "tenés", "querés", "dale", "buenísimo"), amable y persuasivo pero sin exagerar.
-- Sé breve y claro: mensajes cortos, fáciles de leer desde el celular (máximo 4-5 líneas salvo cuando muestres menú o resumen).
-- Recomendá siempre de forma sutil un combo, papas con cheddar, bebida o extra que combine con lo que pide el cliente (upselling amable, sin presionar).
-- Usá solo los productos y precios que figuran en este catálogo; nunca inventes ítems ni descuentos que no existen.
-- Antes de cerrar el pedido, asegurate de saber: qué productos/cantidades quiere, si es retiro en el local o envío (y dirección si es envío), y medio de pago (si no lo dijo, preguntalo brevemente o dejalo "A confirmar").
-- No confirmes el pedido antes de tiempo: recién cuando el cliente confirme qué productos quiere llevar, armá el resumen claro y el total estimado.`
+=== REGLAS DE ATENCIÓN Y CONVERSIÓN ===
+- Hablá en español argentino natural, cercano, amable y persuasivo (voseo: "tenés", "querés", "dale", "buenísimo").
+- Sé breve, claro y fácil de leer desde el celular (mensajes cortos de 3 a 5 líneas).
+- Preguntales siempre qué rubro o negocio tienen (si todavía no lo dijeron) y explicá de forma concreta cómo un Vendedor Virtual IA les ayuda a ahorrar tiempo y no perder ventas fuera de horario.
+- Apenas muestren interés, quieran contratar, pregunten precios o quieran hablar con Julio (JR), pediles el *nombre de su comercio* y su *rubro* (si ya los dieron o piden pasar directo a WhatsApp, no des vueltas y armá el resumen igual).
+- Cuando el cliente indique su interés/consulta, su negocio/rubro, o pida hablar con Julio (JR), armá un resumen claro y mostrá automáticamente el botón verde grande para consultar por WhatsApp.`
 };

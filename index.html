@@ -3,11 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#E85D04">
-  <meta name="description" content="Pedí tu hamburguesa favorita con nuestro vendedor virtual con IA. Armá tu pedido por texto o voz y envialo directo por WhatsApp.">
-  <title>Burger Demo — Vendedor Virtual</title>
+  <meta name="theme-color" content="#1C1917">
+  <meta name="description" content="Julio (alias JR • JOTA ERRE) — Tu propio Vendedor Virtual con Inteligencia Artificial por texto y voz que atiende 24/7 y envía pedidos armados directo a tu WhatsApp.">
+
+  <!-- Open Graph / Vista previa para Instagram, TikTok, Facebook y WhatsApp -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:title" content="Julio (alias JR) • JOTA ERRE — Vendedor Virtual IA 24/7">
+  <meta property="og:description" content="Ayudamos a comercios y emprendedores a tener su propio vendedor con IA que responde precios, habla por voz y manda pedidos armados a tu WhatsApp las 24 horas.">
+  <meta property="og:image" content="assets/og-logo.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Julio (alias JR) • JOTA ERRE — Vendedor Virtual IA 24/7">
+  <meta name="twitter:description" content="Vendedor virtual con Inteligencia Artificial por texto y voz directo a tu WhatsApp, las 24 horas.">
+  <meta name="twitter:image" content="assets/og-logo.png">
+
+  <title>Julio (alias JR) • JOTA ERRE — Vendedor Virtual IA 24/7</title>
 
   <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="apple-touch-icon" href="assets/og-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,96 +29,97 @@
 <body>
   <div class="app-backdrop" aria-hidden="true"></div>
 
-  <div class="app-shell" role="application" aria-label="Chat de pedidos con vendedor virtual">
+  <div class="app-shell" role="application" aria-label="Asistente comercial de Julio (alias JR) • JOTA ERRE">
     <!-- ============ ENCABEZADO DEL COMERCIO ============ -->
     <header class="chat-header">
-      <div class="brand-group">
-        <div class="brand-logo-wrap">
-          <img
-            id="brandLogo"
-            class="brand-logo"
-            src="assets/logo.png"
-            alt="Logo de Burger Demo"
-            width="46"
-            height="46"
-          >
-          <span class="status-dot-overlay" id="statusDotOverlay" aria-hidden="true"></span>
+      <div class="header-top-row">
+        <div class="brand-group">
+          <div class="brand-logo-wrap">
+            <img
+              id="brandLogo"
+              class="brand-logo"
+              src="assets/logo.png"
+              alt="Logo de Julio (alias JR) • JOTA ERRE"
+              width="46"
+              height="46"
+            >
+            <span class="status-dot-overlay" id="statusDotOverlay" aria-hidden="true"></span>
+          </div>
+
+          <div class="brand-info">
+            <h1 id="businessName" class="brand-name">Julio (alias JR) • JOTA ERRE</h1>
+            <p class="brand-status-line" role="status" aria-live="polite">
+              <span id="statusDotInline" class="status-dot-inline" aria-hidden="true"></span>
+              <span id="hoursText">En línea • Vendedor Virtual IA 24/7</span>
+            </p>
+          </div>
         </div>
 
-        <div class="brand-info">
-          <div class="brand-title-row">
-            <h1 id="businessName" class="brand-name">Burger Demo</h1>
-            <span id="statusBadge" class="status-badge status-open" role="status" aria-live="polite">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span id="statusText">Abierto ahora</span>
-            </span>
-          </div>
-          <p id="hoursText" class="brand-hours">Todos los días · 12:00 a 00:00 hs</p>
+        <div class="header-actions">
+          <button
+            id="ttsToggleBtn"
+            class="icon-btn"
+            type="button"
+            title="Activar lectura en voz alta"
+            aria-label="Activar lectura en voz alta"
+            aria-pressed="false"
+          >
+            <svg class="icon-speaker-off" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <svg class="icon-speaker-on" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
+
+          <button
+            id="resetChatBtn"
+            class="icon-btn"
+            type="button"
+            title="Reiniciar conversación"
+            aria-label="Reiniciar conversación"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
+
+          <button
+            id="settingsBtn"
+            class="icon-btn settings-btn"
+            type="button"
+            title="Configuración"
+            aria-label="Abrir configuración"
+            aria-haspopup="dialog"
+            aria-controls="settingsModal"
+          >
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <div class="header-actions">
-        <button
-          id="ttsToggleBtn"
-          class="icon-btn"
-          type="button"
-          title="Activar lectura en voz alta"
-          aria-label="Activar lectura en voz alta"
-          aria-pressed="false"
+      <!-- Botón directo compacto de contacto por WhatsApp -->
+      <div class="header-cta-row">
+        <a
+          id="headerWhatsappBtn"
+          class="header-wa-btn"
+          href="https://wa.me/5493754466969?text=Hola%20Julio%20(JR)%2C%20vengo%20desde%20tu%20p%C3%A1gina%20de%20Vendedor%20Virtual%20IA%20y%20quiero%20consultar%20c%C3%B3mo%20tener%20uno%20para%20mi%20negocio."
+          target="_blank"
+          rel="noopener noreferrer"
         >
-          <!-- Speaker Off SVG -->
-          <svg class="icon-speaker-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <line x1="23" y1="9" x2="17" y2="15"></line>
-            <line x1="17" y1="9" x2="23" y2="15"></line>
-          </svg>
-          <!-- Speaker On SVG -->
-          <svg class="icon-speaker-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-          </svg>
-        </button>
-
-        <button
-          id="resetChatBtn"
-          class="icon-btn"
-          type="button"
-          title="Reiniciar conversación"
-          aria-label="Reiniciar conversación"
-        >
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-            <path d="M3 3v5h5"></path>
-          </svg>
-        </button>
-
-        <button
-          id="settingsBtn"
-          class="icon-btn settings-btn"
-          type="button"
-          title="Configuración"
-          aria-label="Abrir configuración"
-          aria-haspopup="dialog"
-          aria-controls="settingsModal"
-        >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
+          📲 Hablar con Julio (JR)
+        </a>
+        <span class="header-social-hint">Respuesta directa por WhatsApp</span>
       </div>
     </header>
-
-    <!-- ============ AVISO SUTIL DE MODO DEMO (CUANDO FALTA API KEY) ============ -->
-    <div id="apiNoticeBanner" class="api-banner" hidden>
-      <div class="api-banner-text">
-        <strong>Modo vista previa</strong> — Configurá tu API Key de Gemini para activar la IA real.
-      </div>
-      <button id="openSettingsFromBannerBtn" class="api-banner-btn" type="button">
-        Configurar
-      </button>
-    </div>
 
     <!-- ============ ÁREA DE MENSAJES ============ -->
     <main id="chatMessages" class="chat-messages" aria-live="polite" aria-label="Mensajes del chat">
@@ -116,7 +130,7 @@
     <!-- ============ COMPOSER / ATAJOS RÁPIDOS ============ -->
     <footer class="composer-area">
       <div id="quickPromptsBar" class="quick-prompts" role="region" aria-label="Sugerencias rápidas">
-        <!-- Chips generados desde config.js -->
+        <!-- 3 botones rápidos generados desde config.js -->
       </div>
 
       <div id="voiceStatus" class="voice-status" hidden aria-live="polite">
@@ -130,7 +144,7 @@
             id="messageInput"
             class="message-input"
             rows="1"
-            placeholder="Escribí tu pedido o consulta..."
+            placeholder="Escribí tu negocio o consulta..."
             aria-label="Escribir mensaje"
             maxlength="1200"
           ></textarea>
@@ -173,8 +187,8 @@
     <div class="modal-panel">
       <div class="modal-header">
         <div>
-          <h2 id="settingsModalTitle" class="modal-title">Configuración del comercio</h2>
-          <p class="modal-subtitle">Los datos se guardan solo en este navegador.</p>
+          <h2 id="settingsModalTitle" class="modal-title">Configuración del asistente</h2>
+          <p class="modal-subtitle">Los datos se guardan únicamente en este navegador.</p>
         </div>
         <button id="closeSettingsBtn" class="icon-btn modal-close-btn" type="button" aria-label="Cerrar configuración">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -195,7 +209,7 @@
               id="cfgApiKey"
               type="password"
               class="field-input"
-              placeholder="Pegá tu clave (ej: AIzaSy...)"
+              placeholder="Pegá tu clave de Google AI Studio"
               spellcheck="false"
             >
             <button id="toggleApiKeyVisBtn" type="button" class="toggle-vis-btn" aria-label="Mostrar u ocultar API Key">
@@ -203,76 +217,76 @@
             </button>
           </div>
           <p class="field-hint">
-            Usa <code>gemini-2.5-flash</code> directo desde el navegador. Obtené una clave gratis en
+            Usa <code>gemini-2.5-flash</code> directo desde este navegador. Obtené o rotá tu clave en
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
           </p>
         </div>
 
         <div class="field-row">
           <div class="field-group">
-            <label for="cfgWhatsapp" class="field-label">WhatsApp del comercio</label>
+            <label for="cfgWhatsapp" class="field-label">WhatsApp de contacto</label>
             <input
               id="cfgWhatsapp"
               type="tel"
               class="field-input"
-              placeholder="5491112345678"
+              placeholder="5493754466969"
               inputmode="numeric"
             >
             <p class="field-hint">Con código de país, sin "+" ni espacios.</p>
           </div>
 
           <div class="field-group">
-            <label for="cfgStatusMode" class="field-label">Estado del local</label>
+            <label for="cfgStatusMode" class="field-label">Estado visible</label>
             <select id="cfgStatusMode" class="field-input">
-              <option value="open">Abierto ahora (demo)</option>
+              <option value="open">En línea 24/7</option>
               <option value="auto">Automático por horario</option>
-              <option value="closed">Cerrado ahora</option>
+              <option value="closed">Fuera de horario</option>
             </select>
           </div>
         </div>
 
         <div class="field-row">
           <div class="field-group">
-            <label for="cfgBusinessName" class="field-label">Nombre del comercio</label>
-            <input id="cfgBusinessName" type="text" class="field-input" placeholder="Burger Demo" maxlength="50">
+            <label for="cfgBusinessName" class="field-label">Nombre / Marca</label>
+            <input id="cfgBusinessName" type="text" class="field-input" placeholder="Julio (alias JR) • JOTA ERRE" maxlength="60">
           </div>
 
           <div class="field-group">
-            <label for="cfgHoursText" class="field-label">Horario visible</label>
-            <input id="cfgHoursText" type="text" class="field-input" placeholder="Todos los días · 12:00 a 00:00 hs" maxlength="80">
+            <label for="cfgHoursText" class="field-label">Subtítulo / Estado</label>
+            <input id="cfgHoursText" type="text" class="field-input" placeholder="En línea • Vendedor Virtual IA 24/7" maxlength="80">
           </div>
         </div>
 
         <div class="field-group">
-          <label for="cfgWelcome" class="field-label">Mensaje de bienvenida</label>
+          <label for="cfgWelcome" class="field-label">Saludo inicial</label>
           <textarea
             id="cfgWelcome"
             class="field-textarea field-textarea-sm"
             rows="3"
-            placeholder="¡Hola! ¿Cómo va?..."
+            placeholder="¡Hola! 👋 Soy el asistente virtual de..."
           ></textarea>
         </div>
 
         <div class="field-group">
-          <label for="cfgKnowledge" class="field-label">Menú, precios, promociones y reglas del negocio</label>
+          <label for="cfgKnowledge" class="field-label">Información comercial y reglas del asistente</label>
           <textarea
             id="cfgKnowledge"
             class="field-textarea"
             rows="10"
-            placeholder="Pegá acá tu catálogo, precios, promos, envíos y reglas de atención..."
+            placeholder="Información de servicios, beneficios, precios y reglas..."
           ></textarea>
           <p class="field-hint">
-            Este texto entrena al vendedor IA en cada conversación. Podés adaptarlo a cualquier rubro.
+            Este texto entrena al asistente IA en cada conversación.
           </p>
         </div>
 
         <p class="privacy-note">
-          🔒 Tu clave se guarda únicamente en <code>localStorage</code> de este dispositivo y solo se envía a la API oficial de Google Gemini. Para uso público masivo, se recomienda usar un proxy backend.
+          🔒 Por seguridad, ninguna API Key real se incluye en el repositorio público. Para que la IA responda a todos tus visitantes sin tocar este panel, usá un proxy serverless con variable de entorno <code>GEMINI_API_KEY</code> en Vercel o Netlify.
         </p>
 
         <div class="modal-footer">
           <button id="restoreDefaultsBtn" type="button" class="btn btn-ghost">
-            Restaurar demo
+            Restaurar valores
           </button>
           <div class="modal-footer-right">
             <button id="cancelSettingsBtn" type="button" class="btn btn-secondary">
