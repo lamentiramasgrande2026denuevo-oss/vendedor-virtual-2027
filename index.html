@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#E85D04">
+  <meta name="description" content="Pedí tu hamburguesa favorita con nuestro vendedor virtual con IA. Armá tu pedido por texto o voz y envialo directo por WhatsApp.">
+  <title>Burger Demo — Vendedor Virtual</title>
+
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell" role="application" aria-label="Chat de pedidos con vendedor virtual">
+    <!-- ============ ENCABEZADO DEL COMERCIO ============ -->
+    <header class="chat-header">
+      <div class="brand-group">
+        <div class="brand-logo-wrap">
+          <img
+            id="brandLogo"
+            class="brand-logo"
+            src="assets/logo.png"
+            alt="Logo de Burger Demo"
+            width="46"
+            height="46"
+          >
+          <span class="status-dot-overlay" id="statusDotOverlay" aria-hidden="true"></span>
+        </div>
+
+        <div class="brand-info">
+          <div class="brand-title-row">
+            <h1 id="businessName" class="brand-name">Burger Demo</h1>
+            <span id="statusBadge" class="status-badge status-open" role="status" aria-live="polite">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="statusText">Abierto ahora</span>
+            </span>
+          </div>
+          <p id="hoursText" class="brand-hours">Todos los días · 12:00 a 00:00 hs</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button
+          id="ttsToggleBtn"
+          class="icon-btn"
+          type="button"
+          title="Activar lectura en voz alta"
+          aria-label="Activar lectura en voz alta"
+          aria-pressed="false"
+        >
+          <!-- Speaker Off SVG -->
+          <svg class="icon-speaker-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <!-- Speaker On SVG -->
+          <svg class="icon-speaker-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+
+        <button
+          id="resetChatBtn"
+          class="icon-btn"
+          type="button"
+          title="Reiniciar conversación"
+          aria-label="Reiniciar conversación"
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
+
+        <button
+          id="settingsBtn"
+          class="icon-btn settings-btn"
+          type="button"
+          title="Configuración"
+          aria-label="Abrir configuración"
+          aria-haspopup="dialog"
+          aria-controls="settingsModal"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ============ AVISO SUTIL DE MODO DEMO (CUANDO FALTA API KEY) ============ -->
+    <div id="apiNoticeBanner" class="api-banner" hidden>
+      <div class="api-banner-text">
+        <strong>Modo vista previa</strong> — Configurá tu API Key de Gemini para activar la IA real.
+      </div>
+      <button id="openSettingsFromBannerBtn" class="api-banner-btn" type="button">
+        Configurar
+      </button>
+    </div>
+
+    <!-- ============ ÁREA DE MENSAJES ============ -->
+    <main id="chatMessages" class="chat-messages" aria-live="polite" aria-label="Mensajes del chat">
+      <div class="date-divider"><span>Hoy</span></div>
+      <!-- Los mensajes se insertan dinámicamente desde app.js -->
+    </main>
+
+    <!-- ============ COMPOSER / ATAJOS RÁPIDOS ============ -->
+    <footer class="composer-area">
+      <div id="quickPromptsBar" class="quick-prompts" role="region" aria-label="Sugerencias rápidas">
+        <!-- Chips generados desde config.js -->
+      </div>
+
+      <div id="voiceStatus" class="voice-status" hidden aria-live="polite">
+        <span class="voice-pulse" aria-hidden="true"></span>
+        <span id="voiceStatusText">Escuchando... hablá ahora</span>
+      </div>
+
+      <form id="chatForm" class="composer-form" autocomplete="off">
+        <div class="input-wrapper">
+          <textarea
+            id="messageInput"
+            class="message-input"
+            rows="1"
+            placeholder="Escribí tu pedido o consulta..."
+            aria-label="Escribir mensaje"
+            maxlength="1200"
+          ></textarea>
+        </div>
+
+        <button
+          id="micBtn"
+          class="action-btn mic-btn"
+          type="button"
+          title="Hablar por micrófono"
+          aria-label="Dictar mensaje por voz"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+        </button>
+
+        <button
+          id="sendBtn"
+          class="action-btn send-btn"
+          type="submit"
+          title="Enviar mensaje"
+          aria-label="Enviar mensaje"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m22 2-7 20-4-9-9-4Z"></path>
+            <path d="M22 2 11 13"></path>
+          </svg>
+        </button>
+      </form>
+    </footer>
+  </div>
+
+  <!-- ============ MODAL DE CONFIGURACIÓN (OCULTO) ============ -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle" class="modal-title">Configuración del comercio</h2>
+          <p class="modal-subtitle">Los datos se guardan solo en este navegador.</p>
+        </div>
+        <button id="closeSettingsBtn" class="icon-btn modal-close-btn" type="button" aria-label="Cerrar configuración">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="settingsForm" class="modal-body" autocomplete="off">
+        <div class="field-group">
+          <label for="cfgApiKey" class="field-label">
+            API Key de Google Gemini
+            <span id="apiKeyStatusPill" class="inline-pill pill-missing">Sin configurar</span>
+          </label>
+          <div class="secret-input-wrap">
+            <input
+              id="cfgApiKey"
+              type="password"
+              class="field-input"
+              placeholder="Pegá tu clave (ej: AIzaSy...)"
+              spellcheck="false"
+            >
+            <button id="toggleApiKeyVisBtn" type="button" class="toggle-vis-btn" aria-label="Mostrar u ocultar API Key">
+              Mostrar
+            </button>
+          </div>
+          <p class="field-hint">
+            Usa <code>gemini-2.5-flash</code> directo desde el navegador. Obtené una clave gratis en
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+          </p>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="cfgWhatsapp" class="field-label">WhatsApp del comercio</label>
+            <input
+              id="cfgWhatsapp"
+              type="tel"
+              class="field-input"
+              placeholder="5491112345678"
+              inputmode="numeric"
+            >
+            <p class="field-hint">Con código de país, sin "+" ni espacios.</p>
+          </div>
+
+          <div class="field-group">
+            <label for="cfgStatusMode" class="field-label">Estado del local</label>
+            <select id="cfgStatusMode" class="field-input">
+              <option value="open">Abierto ahora (demo)</option>
+              <option value="auto">Automático por horario</option>
+              <option value="closed">Cerrado ahora</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="cfgBusinessName" class="field-label">Nombre del comercio</label>
+            <input id="cfgBusinessName" type="text" class="field-input" placeholder="Burger Demo" maxlength="50">
+          </div>
+
+          <div class="field-group">
+            <label for="cfgHoursText" class="field-label">Horario visible</label>
+            <input id="cfgHoursText" type="text" class="field-input" placeholder="Todos los días · 12:00 a 00:00 hs" maxlength="80">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="cfgWelcome" class="field-label">Mensaje de bienvenida</label>
+          <textarea
+            id="cfgWelcome"
+            class="field-textarea field-textarea-sm"
+            rows="3"
+            placeholder="¡Hola! ¿Cómo va?..."
+          ></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="cfgKnowledge" class="field-label">Menú, precios, promociones y reglas del negocio</label>
+          <textarea
+            id="cfgKnowledge"
+            class="field-textarea"
+            rows="10"
+            placeholder="Pegá acá tu catálogo, precios, promos, envíos y reglas de atención..."
+          ></textarea>
+          <p class="field-hint">
+            Este texto entrena al vendedor IA en cada conversación. Podés adaptarlo a cualquier rubro.
+          </p>
+        </div>
+
+        <p class="privacy-note">
+          🔒 Tu clave se guarda únicamente en <code>localStorage</code> de este dispositivo y solo se envía a la API oficial de Google Gemini. Para uso público masivo, se recomienda usar un proxy backend.
+        </p>
+
+        <div class="modal-footer">
+          <button id="restoreDefaultsBtn" type="button" class="btn btn-ghost">
+            Restaurar demo
+          </button>
+          <div class="modal-footer-right">
+            <button id="cancelSettingsBtn" type="button" class="btn btn-secondary">
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn-primary">
+              Guardar cambios
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============ TOAST DE NOTIFICACIONES ============ -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
